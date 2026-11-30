@@ -240,7 +240,7 @@ WP9 infrastructure work (deploy target, managed DB, backups) starts alongside de
 
 | # | Decision | Needed by | Recommended default |
 |---|---|---|---|
-| 1 | DI-2 open points (contract §10): NOT_APPLICABLE permission applies to all criterion kinds; type validation at the API, not the database; location evidence as whole-address snapshots; opportunity-level Gate-0 requirements read from the current record | WP4 | Accept all four as specified |
+| 1 | ~~DI-2 open points (contract §10)~~ **Decided 2026-11-30: defaults accepted; implemented in WP4.** NOT_APPLICABLE permission applies to all criterion kinds; type validation at the API, not the database; location evidence as whole-address snapshots; opportunity-level Gate-0 requirements read from the current record | WP4 | Accept all four as specified |
 | 2 | V1 underwriting metrics | WP5 | Total development cost, cost per unit, sources total, funding gap, and one return metric (yield-on-cost) |
 | 3 | V1 decision authority | WP6 | Org-admin approves. One approver, conditions allowed, and a separate decline/defer reason are mandatory. Multi-approver IC comes later. |
 | 4 | Deployment target | WP9 | Single container image + managed PostgreSQL 18 on one cloud provider, with staging and production |

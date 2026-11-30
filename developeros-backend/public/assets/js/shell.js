@@ -65,7 +65,8 @@
           ${link('/intelligence/opportunities', 'Pipeline', '◎', ctx.route.area === 'opportunities', 'nav-pipeline')}
           ${Session.can('properties:read') ? link('/intelligence/properties', 'Properties', '▦', ctx.route.area === 'properties', 'nav-properties') : ''}
           ${Session.can('relationships:read') ? link('/intelligence/relationships', 'Relationships', '⇄', ctx.route.area === 'relationships', 'nav-relationships') : ''}
-          ${Session.can('findings:read') ? link('/intelligence/findings', 'Findings', '◆', ctx.route.area === 'findings', 'nav-findings') : ''}` : ''}
+          ${Session.can('findings:read') ? link('/intelligence/findings', 'Findings', '◆', ctx.route.area === 'findings', 'nav-findings') : ''}
+          ${Session.can('policies:read') ? link('/intelligence/policies', 'Policies', '§', ctx.route.area === 'policies', 'nav-policies') : ''}` : ''}
         ${project ? html`
           <div class="sb-section sb-project" title="${project.name}">${project.name}</div>
           ${PROJECT_SECTIONS.map(s => link(projectPath(project.id, s.section), s.label, s.icon, (ctx.route.section || '') === s.section, `nav-${s.section || 'overview'}`))}` : ''}

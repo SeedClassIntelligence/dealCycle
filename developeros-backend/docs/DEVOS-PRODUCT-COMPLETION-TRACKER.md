@@ -4,10 +4,10 @@ This is the single source of truth for product status. It is updated at every wo
 - Assessment and definitions: `docs/DEVOS-PRODUCT-COMPLETION-ASSESSMENT.md`.
 - Gate history: `docs/DEVOS-MASTER-GATE-INVENTORY.md`.
 
-**Last updated:** 2026-11-17
-**Baseline:** `main` @ `d3bf37e` (WP1, WP2, WP3 and WP9 container work merged via PR #4)
+**Last updated:** 2026-11-30
+**Baseline:** `main` @ `6439199` (WP7 merged via PR #5; WP1, WP2, WP3 and WP9 container work via PR #4)
 **Working line:** `claude/nice-fermat-5jwzsr`
-**Regression gate:** 314/314 GREEN (245 accepted + 69 new: 19 WP1 UI, 15 WP3 UI, 17 WP2 access, 18 WP7 execution), DI-2 locked at baseline
+**Regression gate:** 381/381 GREEN from an empty cluster (gates 0–15). DI-2 is 52/52, flipped from its locked RED baseline. WP4 adds the 15-test gate 15.
 
 ## Finished (accepted, tested, backend only unless stated)
 - **EF-1:** PostgreSQL persistence and migrations
@@ -15,7 +15,7 @@ This is the single source of truth for product status. It is updated at every wo
 - **EF-3:** verifiable audit ledger (hash chain v2, signed checkpoints, role separation)
 - **DI-1:** relationships, properties, opportunities, versioned site facts, readiness, findings engine (API)
 - **DI1-D1:** database-enforced same-tenant partner references for tasks/contracts
-- **DI-2 specification:** contract revision 2 + 52-test acceptance suite (no implementation)
+- **DI-2 specification:** contract revision 2 + 52-test acceptance suite (implemented in WP4)
 - **WP1 Frontend foundation (2026-10-08):**
   - Real sign-in and sign-out, session restore and expiry handling, invitation acceptance screen, organization switcher.
   - Mock data, auto-login and embedded KG credentials removed.
@@ -77,13 +77,35 @@ This is the single source of truth for product status. It is updated at every wo
     - **Backups:** now include stored documents. The restore drill verifies every stored file's SHA-256, and a tampered archive fails the drill.
   - Documents use a typed allowlist with file-signature checks (no HTML/SVG/scripts), a 25 MB limit, SHA-256 recorded at upload, and attachment-only downloads with `nosniff` and a sandbox CSP. They are stored per organization/project on the compose `documents` volume. Verified in containers: the app's root filesystem is read-only and files survive container recreation.
 
+- **WP4 Qualification — DI-2 Policy & Gate Engine (2026-11-30):**
+  - The founder accepted the recommended defaults for the four open points (assessment §8.1).
+  - **Backend.** Built to the unchanged 52-test contract; all 52 GREEN.
+    - Migration 010 adds six tenant-scoped tables with composite same-tenant FKs.
+    - Published policy content is immutable in the database. Qualifications, candidate-attribute versions and location-evidence versions are append-only.
+    - Every table has the EF-3 audit trigger.
+    - Four permissions are added. Authorship is org-admin only; platform-admin has none.
+    - A pure, deterministic evaluator applies A1–A4 and reports Gate 0 as of the screening date.
+    - The platform ships no policy and no thresholds.
+  - **Screens:**
+    - **Policies:** an organization's own policies, with a default. Criteria editor (kind, subject, test, values, rationale, the NOT_APPLICABLE permission). Publish with the content hash shown, retire, new draft from a published version.
+    - **Development candidate** on the opportunity: six typed attributes with status, versions and provenance.
+    - **Location evidence** on the property: sourced snapshots and history. Screening reads these, never the editable address.
+    - **Policy screening** on the opportunity: preview (not recorded) or record. Choose the as-of date (default now) and the policy version (default = the highest published version of the default policy). The screen is only offered on an opportunity that is Ready for Qualification.
+    - **Result view:** outcome, Gate 0 at that date, each criterion with the observed value, version and reason, the location evidence used, and the supersession history.
+    - Viewers get read-only screens.
+  - Proven by the DI-2 suite (52) and 15 API + browser tests (gate 15), cross-checked against the API.
+  - Defects fixed along the way:
+    - **Race:** the READY run precondition was checked outside the transaction that writes the record. It is now re-checked under a row lock.
+    - **"Now" excluded recent facts:** the default as-of was truncated to the minute, which would leave out facts recorded seconds earlier. An untouched field now sends the exact submit time.
+  - **Reported test defect D2-1:** `DEVOS-DI2-LOC-001` read a Property field shape that DI-1 never exposed. It was corrected to `address.region`; the intent is unchanged (contract §10, revision 3).
+  - A qualification is a policy screen only. It never changes the lifecycle, creates a project or carries an approval field.
+
 ## Underway
-- **WP4 Qualification (DI-2):** next on the critical path. It is implementation work against the existing 52-test contract, and starts once the four open points in assessment §8.1 are confirmed (or the recommended defaults are accepted).
+- **WP5 Underwriting V1:** next on the critical path. It needs the V1 metric set (§8.2).
 
 ## Blocked / awaiting founder
 | Item | Waiting on |
 |---|---|
-| WP4 Qualification | Confirmation of the 4 DI-2 open points (assessment §8.1), or acceptance of the defaults |
 | WP5 Underwriting | V1 metric set (§8.2) |
 | WP6 Decision | V1 decision authority (§8.3) |
 | WP9 Deploy | Deployment target (§8.4) |
@@ -95,7 +117,7 @@ This is the single source of truth for product status. It is updated at every wo
 |---|---|---|---|
 | WP1 | Frontend foundation (real auth, remove mock data/credentials) | **Done** | Yes: sign-in, org switch, live read views |
 | WP3 | Development Intelligence screens | **Done** | Yes: stages 1–4 in the UI |
-| WP4 | Qualification (DI-2) + screens | Queued; needs §8.1 | — |
+| WP4 | Qualification (DI-2) + screens | **Done** | Yes: policies, candidate, location evidence, screening |
 | WP5 | Underwriting V1 | Queued; needs §8.2 | — |
 | WP6 | Governed Decision & Project Authorization | Queued; needs §8.3 | — |
 | WP2 | Tenant provisioning & onboarding | **Done** | Yes: provisioning, invitations, members, reset, audit |
@@ -111,7 +133,7 @@ This is the single source of truth for product status. It is updated at every wo
 | Property | ✓ | ✓ |
 | Opportunity | ✓ | ✓ |
 | Site Intelligence | ✓ | ✓ (with readiness and findings) |
-| Qualification | spec only | ✗ |
+| Qualification | ✓ | ✓ (policies, candidate, location evidence, screening, results) |
 | Underwriting | ✗ | ✗ |
 | Governed Decision | ✗ | ✗ |
 | Project Authorization | ✗ | ✗ |

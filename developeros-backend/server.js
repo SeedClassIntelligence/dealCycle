@@ -116,7 +116,7 @@ app.use('/api/team',      protect, resolveOrganizationContext, require('./routes
 app.use('/api/partners',  protect, resolveOrganizationContext, require('./routes/partners'));
 app.use('/api/members',   protect, resolveOrganizationContext, require('./routes/members'));
 app.use('/api/audit',     protect, resolveOrganizationContext, require('./routes/audit'));
-app.use('/api/di',        protect, resolveOrganizationContext, require('./routes/di'));
+app.use('/api/di',        protect, resolveOrganizationContext, require('./routes/di'), require('./routes/qualification'));
 app.use('/api/admin',     protect, resolveOrganizationContext, adminOnly, require('./routes/admin'));
 
 // ── HEALTH CHECK (public) ──────────────────────

@@ -19,6 +19,7 @@ const { runUIAcceptanceSuite } = require('./devos-ui-wp1.test');
 const { runUIWP3Suite } = require('./devos-ui-wp3.test');
 const { runAccessSuite } = require('./devos-ui-wp2.test');
 const { runExecutionSuite } = require('./devos-wp7-execution.test');
+const { runQualificationUISuite } = require('./devos-wp4-qualification.test');
 const DI2_BASELINE = require('./fixtures/di2-red-baseline.json');
 const DI1_BASELINE = require('./fixtures/di1-red-baseline.json');
 
@@ -65,6 +66,7 @@ async function main() {
   let ui3Res = null;
   let accRes = null;
   let execRes = null;
+  let qualRes = null;
 
   try {
     // Must run first: it is the first caller of ensureTestDatabase() in the
@@ -115,6 +117,9 @@ async function main() {
     }
     if (target === 'exec' || target === 'ui' || target === 'all') {
       execRes = await runExecutionSuite();
+    }
+    if (target === 'qual' || target === 'ui' || target === 'all') {
+      qualRes = await runQualificationUISuite();
     }
   } finally {
     await stopTestServer();
@@ -202,6 +207,10 @@ async function main() {
     const statusLabel = execRes.failedCount === 0 ? '[GREEN — API + BROWSER VERIFIED]' : `[${execRes.failedCount} FAILED]`;
     console.log(`  14. DEVOS-EXEC (WP7)       : ${execRes.passedCount}/${execRes.total} PASSED  ${statusLabel}`);
   }
+  if (qualRes) {
+    const statusLabel = qualRes.failedCount === 0 ? '[GREEN — API + BROWSER VERIFIED]' : `[${qualRes.failedCount} FAILED]`;
+    console.log(`  15. DEVOS-QUAL (WP4)       : ${qualRes.passedCount}/${qualRes.total} PASSED  ${statusLabel}`);
+  }
   console.log('===============================================================\n');
   const failed =
     (cleanDbRes && cleanDbRes.failedCount > 0) ||
@@ -218,7 +227,8 @@ async function main() {
     (uiRes && uiRes.failedCount > 0) ||
     (ui3Res && ui3Res.failedCount > 0) ||
     (accRes && accRes.failedCount > 0) ||
-    (execRes && execRes.failedCount > 0);
+    (execRes && execRes.failedCount > 0) ||
+    (qualRes && qualRes.failedCount > 0);
   process.exit(failed ? 1 : 0);
 }
 
