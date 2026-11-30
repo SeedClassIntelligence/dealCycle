@@ -1,6 +1,6 @@
 # DEVOS-DI-2 — Policy & Gate Engine: Acceptance Contract (revision 2, for review)
 
-**Status:** specification for the DI-2 RED gate, amended after the founder's CONDITIONAL GO review (see §10). **Implementation is not authorized.**
+**Status:** implemented in WP4 (migration `010`). The founder accepted the recommended defaults for the four open points in §10 (2026-11-30), which authorized implementation. All 52 tests are GREEN; see §10, revision 3.
 **Revision 2 amendments:**
 - **A1:** NOT_APPLICABLE requires criterion-level permission.
 - **A2:** TYPE_MISMATCH applies to historical values; new writes are validated.
@@ -226,7 +226,9 @@ Underwriting; Sources & Uses; LIHTC; debt sizing; developer economics; scenario 
 | Rev | Commit | Change |
 |---|---|---|
 | 1 | `93d8ea5` | Initial contract and RED gate: 46 tests, 42 RED / 4 GREEN predicted and observed. Evidence `docs/evidence/di2-red-gate-run.txt`, preserved. |
-| 2 | this revision | Founder review CONDITIONAL GO. Decisions 1, 2, 5, 6, 7 and 8 approved as written. Decision 4 approved with validation (A2). Decision 3 modified (A1). Decision 9 rejected and replaced (A3). Readiness clarified (A4). RED gate: 52 tests, 48 RED / 4 GREEN predicted. Evidence `docs/evidence/di2-red-gate-run-r2.txt`. |
+| 2 | `2e7adb9` | Founder review CONDITIONAL GO. Decisions 1, 2, 5, 6, 7 and 8 approved as written. Decision 4 approved with validation (A2). Decision 3 modified (A1). Decision 9 rejected and replaced (A3). Readiness clarified (A4). RED gate: 52 tests, 48 RED / 4 GREEN predicted. Evidence `docs/evidence/di2-red-gate-run-r2.txt`. |
+
+| 3 | WP4 | Implementation. The four open points below were confirmed with their recommended defaults. One test defect was corrected and reported (D2-1, below). Baseline entries flipped to GREEN only after passing: 52/52. Evidence `docs/evidence/di2-wp4-gate-run.txt`. |
 
 **Rulings applied:**
 - **A1 (decision 3, modified).** NOT_APPLICABLE no longer satisfies a criterion automatically. Each criterion carries `allowNotApplicable`, default `false`, which is stored, immutable after publish and inside the content hash.
@@ -239,3 +241,20 @@ Underwriting; Sources & Uses; LIHTC; debt sizing; developer economics; scenario 
 2. **A2 enforcement point.** Write validation is enforced at the API, and the database deliberately does not constrain the JSON type of stored values. If the type were enforced in the database, `TYPE_MISMATCH` would become unreachable for DI-2 candidate attributes.
 3. **A3 granularity.** Location evidence is a whole-address snapshot per version, not per-field versions. A `null` field means `UNKNOWN`, and a location field cannot be marked `NOT_APPLICABLE`.
 4. **A4 opportunity-level requirements.** Historical Gate 0 is fully versioned for the six site-fact requirements. `opportunity.property` and `opportunity.concept` come from the Opportunity record, which DI-1 does not version and which is frozen. Versioning them would need either a DI-2 snapshot (like A3) or a DI-1 change.
+
+**Resolution (revision 3, WP4).** All four open points were accepted as written above. They are implemented as follows:
+1. **A1.** Every criterion kind reports `UNKNOWN` / `NOT_APPLICABLE_NOT_PERMITTED` when it receives a non-permitted NOT_APPLICABLE.
+2. **A2.** API validation is enforced (400). `di_candidate_attributes.value` has no JSON-type constraint; only status discipline is enforced (KNOWN ⇔ a non-null value).
+3. **A3.** Each `PUT` records a complete snapshot. A field the request leaves out is recorded as `null`, which means unknown.
+4. **A4.** `opportunity.property` and `opportunity.concept` are read from the current Opportunity record.
+
+**Implementation notes (no contract change):**
+- The uniqueness rules `UNIQUE (property_id, version)` and `UNIQUE (opportunity_id, attribute_key, version)` are implemented organization-led: `(organization_id, property_id, version)` and `(organization_id, opportunity_id, attribute_key, version)`. These are equivalent, because the same-tenant FK fixes `organization_id` to the parent's. The organization-led form also lets a cross-tenant reference fail on the FK (23503) rather than on a key collision (23505), which is what SCHEMA-005 and SCHEMA-012 require.
+- `asOf` must not be in the future (400). A screen of a future instant could not be reproduced later.
+- The stored qualification also keeps `policy_profile_id`, `policy_version`, `run_precondition`, `gate0` and `conditions` (nullable columns), so a record reads back byte-identical to the response that created it.
+
+**Test defect D2-1 (reported, corrected).**
+- `DEVOS-DI2-LOC-001` checked that the DI-1 Property was not modified by reading `GET /api/di/properties/:id` → `body.region`.
+- The frozen DI-1 API has always returned the region as `body.address.region`, so the assertion could never pass. It was masked while the test was RED for missing capability.
+- The assertion now reads `address.region`; the intent is unchanged.
+- This is the only change to the test file. It is recorded in `tests/fixtures/di2-red-baseline.json` under `implementation.testCorrections`.

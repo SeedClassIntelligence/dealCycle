@@ -531,6 +531,8 @@ async function runDI2AcceptanceSuite() {
   });
 
   console.log('\n  --- B. Behavioral (location evidence, A3) ---');
+  // WP4 correction (reported defect D2-1): the frozen DI-1 Property API returns the region as
+  // address.region; the original assertion read a top-level `region` that DI-1 never exposed.
   await t('DEVOS-DI2-LOC-001', 'B', 'A3: location evidence is recorded as versions with provenance through its own API; the frozen DI-1 Property record is not modified', async () => {
     await withOwner(c => c.query(`INSERT INTO di_properties (id, organization_id, name, region, source_type, recorded_by) VALUES ('dq-g-locprop','dq-gamma','Location probe','ZZ','USER_ENTRY','seed') ON CONFLICT DO NOTHING`));
     const base = '/api/di/properties/dq-g-locprop/location-evidence';
@@ -549,8 +551,8 @@ async function runDI2AcceptanceSuite() {
     return { pass: first.status === 200 && first.body?.evidence?.version === 1 && second.status === 200 && second.body?.evidence?.version === 2 &&
       current.status === 200 && e?.region === 'NV' && e?.city === 'Reno' && e?.postalCode === '89501' && e?.version === 2 && e?.provenance?.recordedBy === gDev &&
       h.length === 2 && h[0].version === 1 && h[0].region === 'CA' && h[0].provenance?.sourceType === 'PUBLIC_RECORD' && h[1].version === 2 &&
-      Object.values(bad).every(x => x === 400) && prop.status === 200 && prop.body?.region === 'ZZ',
-      detail: { first: first.status, second: second.status, current: [current.status, e], history: h.length, bad, propertyRegion: [prop.status, prop.body?.region] } };
+      Object.values(bad).every(x => x === 400) && prop.status === 200 && prop.body?.address?.region === 'ZZ',
+      detail: { first: first.status, second: second.status, current: [current.status, e], history: h.length, bad, propertyRegion: [prop.status, prop.body?.address?.region] } };
   });
 
   console.log('\n  --- B. Behavioral (qualification oracle) ---');

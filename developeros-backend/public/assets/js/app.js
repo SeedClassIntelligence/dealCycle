@@ -29,6 +29,9 @@
   Router.add('/intelligence/properties/:id', { name: 'property', page: Pages.property, area: 'properties' });
   Router.add('/intelligence/relationships', { name: 'relationships', page: Pages.relationships, area: 'relationships' });
   Router.add('/intelligence/findings', { name: 'findings', page: Pages.findings, area: 'findings' });
+  Router.add('/intelligence/policies', { name: 'policies', page: Pages.policies, area: 'policies' });
+  Router.add('/intelligence/policies/:id', { name: 'policy', page: Pages.policy, area: 'policies' });
+  Router.add('/intelligence/qualifications/:id', { name: 'qualification', page: Pages.qualification, area: 'opportunities' });
   Router.add('/projects/:projectId', { name: 'project', page: Pages.project, project: true, section: '' });
   for (const section of ['tasks', 'permits', 'contracts', 'capital', 'messages', 'documents']) {
     Router.add(`/projects/:projectId/${section}`, { name: section, page: Pages[section], project: true, section });

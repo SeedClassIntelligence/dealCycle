@@ -173,6 +173,7 @@
       const next = TRANSITIONS[opp.status] || [];
       const editing = ctx.query.edit === '1' && Session.can('opportunities:update');
       const ready = readiness.status === 'READY_FOR_QUALIFICATION';
+      const qualification = await DI2.opportunitySections(opp, ctx); // WP4: candidate + policy screening
 
       return html`
         <div class="page">
@@ -190,6 +191,7 @@
                     <div><dt>Source relationship</dt><dd>${relationship ? html`${relationship.name} <span class="cell-dim">(${relationship.relationshipType})</span>` : 'None'}</dd></div>
                   </dl>
                 </section>`}
+              ${qualification}
               <section class="card">
                 <h2 class="section-h">Lifecycle</h2>
                 ${next.length && Session.can('opportunities:transition') ? html`
@@ -345,6 +347,7 @@
       const gate0 = FACTS.filter(f => f.gate0);
       const gate0Done = gate0.filter(f => facts[f.key] && facts[f.key].status !== 'UNKNOWN').length;
       const canEditFacts = Session.can('site_intelligence:update');
+      const location = await DI2.propertySection(property, ctx); // WP4: versioned location evidence (A3)
 
       return html`
         <div class="page">
@@ -381,6 +384,7 @@
                 { label: 'Recorded', cell: h => html`${UI.dateTime(h.provenance.recordedAt)} · ${who(h.provenance.recordedBy)}`, className: 'cell-dim' },
               ], history, { empty: 'No facts recorded yet.' })}` : ''}
           </section>
+          ${location}
           <section class="card">
             <h2 class="section-h">Opportunities on this site</h2>
             ${UI.table([
