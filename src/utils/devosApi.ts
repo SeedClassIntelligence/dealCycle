@@ -1,0 +1,353 @@
+// ══════════════════════════════════════════════════════════════
+// src/utils/devosApi.ts
+// Typed Client for Live PostgreSQL DeveloperOS Backend (/api)
+// ══════════════════════════════════════════════════════════════
+
+const TOKEN_KEY = 'devos_jwt_token';
+const USER_KEY = 'devos_auth_user';
+
+export interface DevosUser {
+  id: string;
+  name: string;
+  email: string;
+  role?: string;
+  orgId?: string;
+}
+
+export function getStoredToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredUser(): DevosUser | null {
+  try {
+    const raw = sessionStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token: string, user: DevosUser) {
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthSession() {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string> || {}),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(path, { ...options, headers });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { error: text };
+  }
+
+  if (!res.ok) {
+    const err: any = new Error(data?.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.details = data;
+    throw err;
+  }
+  return data as T;
+}
+
+export async function loginLive(email: string, password: string) {
+  const res = await apiFetch<{ token: string; user: DevosUser }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  setAuthSession(res.token, res.user);
+  return res;
+}
+
+export async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export const devosApi = {
+  // Opportunities
+  listOpportunities: () => apiFetch<{ opportunities: any[] }>('/api/opportunities'),
+  createOpportunity: (body: any) =>
+    apiFetch<{ opportunity: any }>('/api/opportunities', { method: 'POST', body: JSON.stringify(body) }),
+  advanceOpportunityStage: (oppId: string, stage: string, reason?: string) =>
+    apiFetch<{ opportunity: any }>(`/api/opportunities/${oppId}/stage`, {
+      method: 'PATCH',
+      body: JSON.stringify({ stage, reason }),
+    }),
+  promoteOpportunity: (oppId: string, reason?: string) =>
+    apiFetch<{ project: any; carriedDocumentsCount: number }>(`/api/opportunities/${oppId}/promote`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  lookupParcel: (address: string) =>
+    apiFetch<any>('/api/underwriting/parcel-lookup', {
+      method: 'POST',
+      body: JSON.stringify({ address }),
+    }),
+
+  // Blueprint / Schematic Document Vault (Auto-Aligned to Tenant & Opportunity)
+  listOpportunityDocuments: (oppId: string) =>
+    apiFetch<{ documents: any[] }>(`/api/opportunities/${oppId}/documents`),
+  getDocumentAsset: (assetId: string) =>
+    apiFetch<{ asset: any; versions: any[] }>(`/api/documents-vault/${assetId}`),
+  uploadOpportunityDocument: (
+    oppId: string,
+    payload: { category: string; title: string; filename: string; mimeType: string; contentBase64: string }
+  ) =>
+    apiFetch<{ asset: any; version: any }>(`/api/opportunities/${oppId}/documents`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Smart Intake Queue (Drop-and-Confirm Auto-Classification + Revision Detection)
+  listOpportunityIntake: (oppId: string) =>
+    apiFetch<{ items: any[] }>(`/api/opportunities/${oppId}/intake`),
+  dropIntakeFile: (
+    oppId: string,
+    payload: { filename: string; mimeType: string; contentBase64: string; sourceChannel?: string }
+  ) =>
+    apiFetch<{ item: any }>(`/api/opportunities/${oppId}/intake/drop`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  confirmIntakeItem: (itemId: string, overrides: Record<string, any> = {}) =>
+    apiFetch<{ item: any; asset: any; version: any; updatedObligation?: any }>(`/api/intake/${itemId}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify(overrides),
+    }),
+  rejectIntakeItem: (itemId: string, reason?: string) =>
+    apiFetch<{ item: any }>(`/api/intake/${itemId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  // Feasibility Studio (Deterministic Bruce Street Engine)
+  calculateFeasibility: (inputs: any) =>
+    apiFetch<{ results: any }>('/api/underwriting/calculate', {
+      method: 'POST',
+      body: JSON.stringify({ inputs }),
+    }),
+  saveUnderwritingModel: (oppId: string, body: any) =>
+    apiFetch<{ model: any; sources: any[] }>(`/api/opportunities/${oppId}/underwriting`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Parties & Multi-Party Portal Agreements
+  listParties: (oppId: string) =>
+    apiFetch<{ parties: any[] }>(`/api/opportunities/${oppId}/parties`),
+  addParty: (oppId: string, body: any) =>
+    apiFetch<{ party: any }>(`/api/opportunities/${oppId}/parties`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listAgreementTemplates: () =>
+    apiFetch<{ templates: any[] }>('/api/agreements/templates'),
+  createDealAgreement: (oppId: string, body: any) =>
+    apiFetch<{ agreement: any; signatures: any[] }>(`/api/opportunities/${oppId}/agreements`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  sendAgreement: (agrId: string, reason?: string) =>
+    apiFetch<{ agreement: any }>(`/api/agreements/${agrId}/send`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  signAgreement: (agrId: string, body: { signatureId: string; typedName: string; consentAccepted: boolean }) =>
+    apiFetch<{ agreement: any; signature: any; signatures: any[] }>(`/api/agreements/${agrId}/sign`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // 30-Party Obligations
+  listObligationTemplates: () =>
+    apiFetch<{ templates: any[] }>('/api/obligations/templates'),
+  listPortfolioObligations: () =>
+    apiFetch<{ obligations: any[] }>('/api/obligations/portfolio'),
+  createDealObligation: (oppId: string, body: any) =>
+    apiFetch<{ obligation: any }>(`/api/opportunities/${oppId}/obligations`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateObligationStatus: (oblId: string, body: { status: string; reviewNotes?: string }) =>
+    apiFetch<{ obligation: any }>(`/api/obligations/${oblId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  waiveObligation: (oblId: string, reason: string) =>
+    apiFetch<{ obligation: any }>(`/api/obligations/${oblId}/waive`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  // Projects & Execution (Portfolio, SOW Kanban, Contracts, Permits, Capital, Messages, Alerts, Team)
+  listProjects: () => apiFetch<any[]>('/api/projects'),
+  createProject: (body: any) => apiFetch<any>('/api/projects', { method: 'POST', body: JSON.stringify(body) }),
+  listTasks: (projectId?: string) => apiFetch<any[]>(projectId ? `/api/tasks?projectId=${encodeURIComponent(projectId)}` : '/api/tasks'),
+  createTask: (body: any) => apiFetch<any>('/api/tasks', { method: 'POST', body: JSON.stringify(body) }),
+  updateTaskStatus: (taskId: string, status: string) =>
+    apiFetch<any>(`/api/tasks/${taskId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  listContracts: (projectId?: string) =>
+    apiFetch<any[]>(projectId ? `/api/contracts?projectId=${encodeURIComponent(projectId)}` : '/api/contracts'),
+  createContract: (body: any) => apiFetch<any>('/api/contracts', { method: 'POST', body: JSON.stringify(body) }),
+  executeContract: (contractId: string) =>
+    apiFetch<any>(`/api/contracts/${contractId}/execute`, { method: 'POST', body: JSON.stringify({}) }),
+  listPermits: (projectId?: string) =>
+    apiFetch<any[]>(projectId ? `/api/permits?projectId=${encodeURIComponent(projectId)}` : '/api/permits'),
+  createPermit: (body: any) => apiFetch<any>('/api/permits', { method: 'POST', body: JSON.stringify(body) }),
+  updatePermitStatus: (permitId: string, status: string) =>
+    apiFetch<any>(`/api/permits/${permitId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  addPermitCorrection: (permitId: string, text: string) =>
+    apiFetch<any>(`/api/permits/${permitId}/corrections`, { method: 'POST', body: JSON.stringify({ text }) }),
+  updatePermitCorrection: (permitId: string, corrId: string, status: string) =>
+    apiFetch<any>(`/api/permits/${permitId}/corrections/${corrId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  getCapitalStack: (projectId: string) => apiFetch<any>(`/api/capital/${projectId}`),
+  listChannels: (projectId?: string) =>
+    apiFetch<any[]>(projectId ? `/api/messages/channels?projectId=${encodeURIComponent(projectId)}` : '/api/messages/channels'),
+  createChannel: (body: { projectId: string; name: string; type?: string }) =>
+    apiFetch<any>('/api/messages/channels', { method: 'POST', body: JSON.stringify(body) }),
+  listMessages: (channelId: string) => apiFetch<any[]>(`/api/messages/channels/${channelId}/messages`),
+  sendMessage: (channelId: string, body: { text: string; sender?: string; role?: string }) =>
+    apiFetch<any>(`/api/messages/channels/${channelId}/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  listAlerts: (projectId?: string) =>
+    apiFetch<any[]>(projectId ? `/api/alerts?projectId=${encodeURIComponent(projectId)}` : '/api/alerts'),
+  listTeam: () => apiFetch<any[]>('/api/team'),
+  addTeamMember: (body: any) => apiFetch<any>('/api/team', { method: 'POST', body: JSON.stringify(body) }),
+
+  // Development-Aligned Workforce & CDC Impact (3-Record Isolation + 7 Gates)
+  getWorkforceOverview: (projectId: string) =>
+    apiFetch<any>(`/api/workforce/projects/${projectId}`),
+  updateWorkforcePlacement: (projectId: string, body: any) =>
+    apiFetch<any>(`/api/workforce/projects/${projectId}/placement`, { method: 'PUT', body: JSON.stringify(body) }),
+  addWorkforceParticipant: (projectId: string, body: any) =>
+    apiFetch<any>(`/api/workforce/projects/${projectId}/participants`, { method: 'POST', body: JSON.stringify(body) }),
+  addWorkforceHoursLog: (projectId: string, body: any) =>
+    apiFetch<any>(`/api/workforce/projects/${projectId}/hours`, { method: 'POST', body: JSON.stringify(body) }),
+  addWorkforceSupportRecord: (projectId: string, body: any) =>
+    apiFetch<any>(`/api/workforce/projects/${projectId}/support`, { method: 'POST', body: JSON.stringify(body) }),
+
+  // Construction Finance, Live ACR, Change Orders & Lender Draws (DEVOS-CF-1)
+  getProjectACR: (projectId: string) =>
+    apiFetch<{ project: any; summary: any; lines: any[]; changeOrders: any[] }>(`/api/finance/projects/${projectId}/acr`),
+  upsertBudgetLine: (projectId: string, body: any) =>
+    apiFetch<{ budgetLine: any }>(`/api/finance/projects/${projectId}/budget-lines`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  createChangeOrder: (projectId: string, body: any) =>
+    apiFetch<{ changeOrder: any }>(`/api/finance/projects/${projectId}/change-orders`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateChangeOrderStatus: (coId: string, status: 'APPROVED' | 'REJECTED') =>
+    apiFetch<{ changeOrder: any }>(`/api/finance/change-orders/${coId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  listProjectDraws: (projectId: string) =>
+    apiFetch<{ draws: any[] }>(`/api/finance/projects/${projectId}/draws`),
+  createDrawRequest: (projectId: string, periodEndDate?: string) =>
+    apiFetch<{ draw: any }>(`/api/finance/projects/${projectId}/draws`, {
+      method: 'POST',
+      body: JSON.stringify({ periodEndDate }),
+    }),
+  addDrawLineItem: (drawId: string, body: any) =>
+    apiFetch<{ item: any; drawTotal: number }>(`/api/finance/draws/${drawId}/items`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateLienWaiverStatus: (itemId: string, lienWaiverStatus: string) =>
+    apiFetch<{ item: any }>(`/api/finance/draw-items/${itemId}/lien-waiver`, {
+      method: 'PATCH',
+      body: JSON.stringify({ lienWaiverStatus }),
+    }),
+  submitDrawPackage: (drawId: string) =>
+    apiFetch<{ draw: any }>(`/api/finance/draws/${drawId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  fundDrawRequest: (drawId: string) =>
+    apiFetch<{ draw: any }>(`/api/finance/draws/${drawId}/fund`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  // Self-Serve Tenant Onboarding, RACI & Multi-Step Approvals (DEVOS-EF-4)
+  getWorkspaceOnboarding: () =>
+    apiFetch<{ config: any; raci: any[]; chains: any[] }>('/api/workspace/onboarding'),
+  saveWorkspaceOnboarding: (body: any) =>
+    apiFetch<{ config: any }>('/api/workspace/onboarding', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  saveRaciMatrix: (assignments: any[]) =>
+    apiFetch<{ raci: any[] }>('/api/workspace/raci', {
+      method: 'PUT',
+      body: JSON.stringify({ assignments }),
+    }),
+  createApprovalChain: (body: any) =>
+    apiFetch<{ chain: any }>('/api/workspace/approval-chains', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listApprovals: () =>
+    apiFetch<{ requests: any[] }>('/api/workspace/approvals'),
+  createApprovalRequest: (body: any) =>
+    apiFetch<{ request: any }>('/api/workspace/approvals', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  decideApprovalStep: (requestId: string, decision: 'APPROVE' | 'REJECT', comment?: string) =>
+    apiFetch<{ request: any }>(`/api/workspace/approvals/${requestId}/decide`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, comment }),
+    }),
+  // Account Invitations (Invite Users / Partners to Create Account & Join Tenant)
+  listInvitations: () =>
+    apiFetch<{ invitations: any[] }>('/api/invitations'),
+  createInvitation: (email: string, role: string) =>
+    apiFetch<{ id: string; organizationId: string; email: string; roleId: string; expiresAt: string; token: string }>(
+      '/api/invitations',
+      { method: 'POST', body: JSON.stringify({ email, role }) }
+    ),
+  acceptInvitation: (token: string, password: string, name?: string) =>
+    apiFetch<{ userId: string; organizationId: string; roleId: string }>(
+      '/api/invitations/accept',
+      { method: 'POST', body: JSON.stringify({ token, password, name }) }
+    ),
+};

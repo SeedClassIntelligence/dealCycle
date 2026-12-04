@@ -1,0 +1,412 @@
+import React, { useState } from 'react';
+import {
+  Building2,
+  Layers,
+  Users,
+  PieChart,
+  PlusCircle,
+  LogOut,
+  Menu,
+  X,
+  Calculator,
+  ClipboardList,
+  Landmark,
+  FileCheck,
+  DollarSign,
+  MessageSquare,
+  FolderOpen,
+  AlertTriangle,
+  Shield,
+  LayoutDashboard,
+  ArrowLeft,
+  Archive,
+  Handshake,
+  GitBranch,
+  HardHat,
+  Scale,
+} from 'lucide-react';
+import { DevosUser } from '../utils/devosApi';
+import { InfoTooltip } from './InfoTooltip';
+
+export type ActiveView =
+  | 'funnel'
+  | 'exec_portfolio'
+  | 'pipeline'
+  | 'feasibility'
+  | 'relationships'
+  | 'institutional_memory'
+  | 'exec_project'
+  | 'exec_tasks'
+  | 'exec_permits'
+  | 'exec_contracts'
+  | 'exec_capital'
+  | 'exec_documents'
+  | 'exec_messages'
+  | 'exec_alerts'
+  | 'exec_workforce'
+  | 'lender_desk'
+  | 'admin_team'
+  | 'admin_super';
+
+interface NavigationProps {
+  activeView: ActiveView;
+  setActiveView: (view: ActiveView) => void;
+  previousView?: ActiveView | null;
+  onGoBack?: () => void;
+  onOpenNewDealModal: () => void;
+  user: DevosUser | null;
+  onSignOut: () => void;
+}
+
+const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string }> = {
+  funnel: {
+    label: 'DealCycle Funnel (Guided Lifecycle)',
+    badge: 'Command Map',
+    help: 'Step-by-step guided funnel connecting every stage of real estate development — switch between the 6-Step Developer Funnel and the 4-Step Lender / Syndicator / CPA Funnel.',
+  },
+  exec_portfolio: {
+    label: 'Portfolio',
+    badge: 'Executive Home',
+    help: 'High-level command view of every active real estate development project in your organization, including total units, budget, phase progress, and active risk alerts.',
+  },
+  pipeline: {
+    label: 'Deal Pipeline (Pre-Development)',
+    badge: 'Pre-Closing',
+    help: 'Track incoming land deals and acquisitions before closing. Underwrite each opportunity in Feasibility, collect documents, and click "Promote to Project" when a deal closes.',
+  },
+  feasibility: {
+    label: 'Feasibility Studio & Pencil Test',
+    badge: 'Underwriting',
+    help: 'Deterministic LIHTC and development underwriting calculator. Adjust unit mix, hard costs, tax credit pricing, and debt terms to see instantly whether a deal PENCILS or needs gap funding.',
+  },
+  relationships: {
+    label: 'Partners & Relationship Intelligence',
+    badge: 'Sourcing CRM',
+    help: 'Track landowner, faith-based, municipal, broker, and syndicator relationships, key decision makers, meeting history, and controlled parcels.',
+  },
+  institutional_memory: {
+    label: 'Post-Mortem & Institutional Memory',
+    badge: 'Historical Calibration',
+    help: 'Review historical underwriting accuracy, stalled/declined deal lessons, and cost calibration benchmarks so your team never repeats past mistakes.',
+  },
+  exec_project: {
+    label: 'Project Overview',
+    badge: 'Active Execution',
+    help: 'Single-project command center showing the 6-phase development timeline (Predevelopment through Stabilization), open AI risk alerts, recent contract/permit activity, and SOW task completion.',
+  },
+  exec_tasks: {
+    label: 'SOW Task Board',
+    badge: 'Contract-Gated',
+    help: 'Scope-of-Work Kanban board organized by discipline (Architecture, Civil, MEP, Permitting). Tasks missing an executed consultant contract are flagged as blocked so work never proceeds uncovered.',
+  },
+  exec_permits: {
+    label: 'Permit Tracker',
+    badge: 'Municipal Approvals',
+    help: 'Track every municipal permit from Draft through Plan Check, Corrections, and Approved. Log and resolve city plan-check correction items directly in PostgreSQL.',
+  },
+  exec_contracts: {
+    label: 'Contracts & Pre-Dev Agreements',
+    badge: 'Legal Hub',
+    help: 'Unified legal workspace combining Active Project Contracts (executing a contract automatically unblocks linked SOW tasks) with Pre-Dev Agreements, e-signatures, and the 30-Party Obligations tracker.',
+  },
+  exec_capital: {
+    label: 'Capital Stack, ACR & Lender Draws',
+    badge: 'Construction Finance',
+    help: 'Manage Sources & Uses, live Anticipated Cost Report (ACR) budget lines, Change Orders, and Lender Draw requests with hard Lien Waiver and budget overrun compliance gates.',
+  },
+  exec_messages: {
+    label: 'Messages',
+    badge: 'Project Comms',
+    help: 'Project-scoped channels for developers, architects, engineers, and lenders. Comments posted inside SOW Task modals are automatically logged here for a unified audit trail.',
+  },
+  exec_documents: {
+    label: 'Documents & Blueprint Vault',
+    badge: 'Revision Control',
+    help: 'Revision-controlled blueprint and document vault with Smart Intake auto-classification (sheet numbers like A-101/C-201, discipline tags, and version history).',
+  },
+  exec_alerts: {
+    label: 'AI Risk Intelligence',
+    badge: 'Automated Rules',
+    help: 'Real-time deterministic risk monitor scanning your active project for blocked SOW tasks, missing contracts, open city permit corrections, and approaching capital deadlines.',
+  },
+  exec_workforce: {
+    label: 'Workforce & CDC Impact Program',
+    badge: 'Optional Module',
+    help: 'Optional development-aligned workforce & CHW support module: 7-gate launch, 240-hour classroom curriculum, GC Helper Model daily hours & competencies, strict 3-record privacy firewall, HUD Section 3 tracking, and multi-site continuity.',
+  },
+  lender_desk: {
+    label: 'Lender & Syndicator Desk',
+    badge: 'Capital Side',
+    help: 'Dedicated institutional review workspace for Construction Banks, LIHTC Syndicators, and Cost-Cert CPAs: Loan-in-Balance testing, Equity-First vs. Pari Passu draw waterfalls, 4-point compliance gates, Inspector % variance, LIHTC Eligible Basis, and Draw Approve/Holdback/Return.',
+  },
+  admin_team: {
+    label: 'Team Admin (Organization)',
+    badge: 'Tenant Admin',
+    help: 'Scoped strictly to YOUR organization. Invite internal PMs, architects, engineers, and lenders, manage roles, and control who can access your organization’s projects.',
+  },
+  admin_super: {
+    label: 'Master Admin (God View)',
+    badge: 'Platform Operator',
+    help: 'Platform-wide God View above all tenants. Provision and monitor every client organization on DealCycle, configure tenant onboarding, RACI matrices, approval chains, and inspect cross-platform analytics.',
+  },
+};
+
+function userInitials(user: DevosUser | null): string {
+  const src = user?.name || user?.email || 'DC';
+  return src
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase())
+    .slice(0, 2)
+    .join('');
+}
+
+export const Navigation: React.FC<NavigationProps> = ({
+  activeView,
+  setActiveView,
+  previousView,
+  onGoBack,
+  onOpenNewDealModal,
+  user,
+  onSignOut,
+}) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleNavClick = (view: ActiveView) => {
+    setActiveView(view);
+    setMobileMenuOpen(false);
+  };
+
+  // Master Admin (God View) always accessible for platform administration
+  const canViewMasterAdmin = true;
+
+  const navGroups: {
+    heading: string;
+    help: string;
+    items: { id: ActiveView; label: string; icon: React.FC<{ className?: string }>; accent?: string }[];
+  }[] = [
+    {
+      heading: 'Command & Portfolio',
+      help: 'Start in the DealCycle Funnel to walk step-by-step through the full lifecycle (Developer or Lender view), or open Portfolio for an executive rollup of active projects.',
+      items: [
+        { id: 'funnel', label: 'DealCycle Funnel', icon: GitBranch, accent: 'text-emerald-400' },
+        { id: 'exec_portfolio', label: 'Portfolio', icon: PieChart, accent: 'text-emerald-400' },
+      ],
+    },
+    {
+      heading: 'Pre-Development',
+      help: 'Full 12-stage deal pipeline, 9-tab underwriting workspace, LIHTC Pencil Test, partner CRM, and institutional memory before closing.',
+      items: [
+        { id: 'pipeline', label: 'Deal Pipeline', icon: Layers },
+        { id: 'feasibility', label: 'Feasibility Studio', icon: Calculator, accent: 'text-emerald-400' },
+        { id: 'relationships', label: 'Partners & CRM', icon: Handshake },
+        { id: 'institutional_memory', label: 'Post-Mortem Memory', icon: Archive },
+      ],
+    },
+    {
+      heading: 'Project Execution',
+      help: 'Day-to-day delivery tools once a deal is active: SOW tasks, permits, contracts, draws, documents, comms, and risk alerts.',
+      items: [
+        { id: 'exec_project', label: 'Project Overview', icon: LayoutDashboard },
+        { id: 'exec_tasks', label: 'SOW Tasks', icon: ClipboardList },
+        { id: 'exec_permits', label: 'Permits', icon: Landmark },
+        { id: 'exec_contracts', label: 'Contracts & Agreements', icon: FileCheck },
+        { id: 'exec_capital', label: 'Capital & Draws', icon: DollarSign },
+        { id: 'exec_documents', label: 'Documents', icon: FolderOpen },
+        { id: 'exec_messages', label: 'Messages', icon: MessageSquare },
+        { id: 'exec_alerts', label: 'AI Alerts', icon: AlertTriangle, accent: 'text-amber-400' },
+        { id: 'exec_workforce', label: 'Workforce & CDC', icon: HardHat, accent: 'text-emerald-400' },
+      ],
+    },
+    {
+      heading: 'Lender & Capital Side',
+      help: 'Distinct institutional review desk for construction lenders, tax credit syndicators, and CPA cost-certification reviewers.',
+      items: [
+        { id: 'lender_desk', label: 'Lender & Syndicator Desk', icon: Scale, accent: 'text-sky-400' },
+      ],
+    },
+    {
+      heading: 'Admin',
+      help: 'Two-tier multi-tenant administration: Team Admin manages one company; Master Admin (God View) oversees all client organizations on the platform.',
+      items: [
+        { id: 'admin_team', label: 'Team Admin', icon: Users, accent: 'text-amber-300' },
+        ...(canViewMasterAdmin
+          ? [{ id: 'admin_super' as ActiveView, label: 'Master Admin (God View)', icon: Shield, accent: 'text-rose-400' }]
+          : []),
+      ],
+    },
+  ];
+
+  const activeMeta = VIEW_META[activeView];
+
+  const renderSidebarContent = () => (
+    <div className="flex flex-col h-full">
+      {/* Brand Header */}
+      <div className="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+        <button
+          onClick={() => handleNavClick('exec_portfolio')}
+          className="flex items-center gap-2.5 text-left group cursor-pointer"
+        >
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:border-emerald-400 transition-colors shrink-0">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-bold tracking-tight text-white leading-tight">
+                DealCycle
+              </span>
+              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                .co
+              </span>
+            </div>
+            <span className="text-[9px] text-slate-400 tracking-wider uppercase font-medium block">
+              Development OS
+            </span>
+          </div>
+        </button>
+        <button
+          onClick={() => setMobileMenuOpen(false)}
+          className="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-white"
+          aria-label="Close menu"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Unified Single-Lifecycle Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+        {navGroups.map((group) => (
+          <div key={group.heading} className="space-y-0.5">
+            <div className="px-2.5 pb-1 flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                {group.heading}
+              </span>
+              <InfoTooltip
+                title={group.heading}
+                content={group.help}
+                badge="Lifecycle Stage"
+                position="right"
+              />
+            </div>
+            {group.items.map(({ id, label, icon: Icon, accent }) => {
+              const isActive = activeView === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => handleNavClick(id)}
+                  title={VIEW_META[id].help}
+                  className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-emerald-400' : accent || 'text-slate-400'}`} />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* Real Authenticated User Profile (Bottom of Sidebar) */}
+      <div className="p-3 border-t border-slate-800/80 bg-slate-950/60 shrink-0">
+        {user ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 px-1">
+              <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-[11px] font-bold shrink-0">
+                {userInitials(user)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-white truncate">{user.name || user.email}</div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <span className="text-[10px] text-emerald-400 font-mono uppercase truncate">{user.role}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onSignOut}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <LogOut className="w-3 h-3" /> Sign Out
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 px-1 text-xs text-slate-400">
+            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+            <span>Not signed in</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Fixed Left Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-40 bg-slate-950 border-r border-slate-800">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-64 max-w-[80vw] bg-slate-950 border-r border-slate-800 h-full shadow-2xl">
+            {renderSidebarContent()}
+          </div>
+          <div
+            className="flex-1 bg-slate-950/70 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Ultra-Clean Top Bar with Contextual Help Tooltip */}
+      <header className="sticky top-0 z-30 lg:pl-60 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
+        <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            {previousView && onGoBack && (
+              <button
+                onClick={onGoBack}
+                className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-emerald-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                title={`Return to ${VIEW_META[previousView].label}`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Back to {VIEW_META[previousView].label.split(' (')[0]}</span>
+                <span className="sm:hidden">Back</span>
+              </button>
+            )}
+
+            <h1 className="text-xs sm:text-sm font-semibold text-slate-200 truncate">
+              {activeMeta.label}
+            </h1>
+            <InfoTooltip
+              title={activeMeta.label}
+              content={activeMeta.help}
+              badge={activeMeta.badge}
+              position="bottom-right"
+            />
+          </div>
+
+          <button
+            onClick={onOpenNewDealModal}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
+          >
+            <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>New Deal</span>
+          </button>
+        </div>
+      </header>
+    </>
+  );
+};

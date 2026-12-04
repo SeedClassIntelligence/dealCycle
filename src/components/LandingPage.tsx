@@ -1,0 +1,685 @@
+import React, { useState } from 'react';
+import {
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Minus,
+  Sparkles,
+  MapPin,
+  FileSearch,
+  HardHat,
+  Landmark,
+  DollarSign,
+  ShieldCheck,
+  GitBranch,
+  Scale,
+  Users,
+} from 'lucide-react';
+import { PublicIntakePortal } from './PublicIntakePortal';
+
+interface LandingPageProps {
+  onEnterPlatform: () => void;
+  onOpenIntakePortal: () => void;
+  onSubmitOpportunity?: (submissionData: any) => void;
+  minUnits?: number | null;
+}
+
+type ComparisonCell = 'full' | 'partial' | 'none';
+
+const COMPETITOR_ROWS: {
+  capability: string;
+  dealcycle: ComparisonCell;
+  rabbet: ComparisonCell;
+  northspyre: ComparisonCell;
+  dealpath: ComparisonCell;
+  procore: ComparisonCell;
+}[] = [
+  { capability: '12-Stage Pre-Development Pipeline & Public Intake', dealcycle: 'full', rabbet: 'none', northspyre: 'partial', dealpath: 'full', procore: 'none' },
+  { capability: 'Deterministic 4%/9% LIHTC Pencil Test & 25% Bond Rule', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Live HUD QCT/DDA, FEMA Flood & Opportunity Zone Map', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'partial', procore: 'none' },
+  { capability: 'Contract-Gated SOW Task Board (Auto-Unblock on Execute)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Municipal Permit Tracker & City Plan-Check Corrections', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: '30-Party Pre-Dev Obligations & Portal E-Signatures', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Live Anticipated Cost Report (ACR) & Change Orders', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
+  { capability: 'Lender Draw Packaging & Hard Lien Waiver Compliance Gates', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'partial' },
+  { capability: 'Side-by-Side Document Reviewer & 9-Bucket Revision Vault', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'partial', procore: 'full' },
+  { capability: 'Built-In Managed AI Agent (Cycle — Zero Customer API Keys)', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'partial', procore: 'partial' },
+  { capability: 'Optional Workforce, CDC & CHW Impact Module (3-Record Privacy)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Two-Tier Multi-Tenant Admin (Team Admin + Master God View)', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'full', procore: 'full' },
+];
+
+function renderCell(val: ComparisonCell, isDealCycle = false) {
+  if (val === 'full') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+          isDealCycle
+            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+            : 'bg-slate-800 text-slate-200 border border-slate-700'
+        }`}
+      >
+        <CheckCircle2 className="w-3 h-3" /> Full
+      </span>
+    );
+  }
+  if (val === 'partial') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+        Partial
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center text-slate-600">
+      <Minus className="w-3.5 h-3.5" />
+    </span>
+  );
+}
+
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onEnterPlatform,
+  onOpenIntakePortal,
+  onSubmitOpportunity,
+  minUnits = null,
+}) => {
+  const [pageView, setPageView] = useState<'home' | 'competitors'>('home');
+
+  const scrollToIntake = () => {
+    if (pageView !== 'home') {
+      setPageView('home');
+      setTimeout(() => {
+        document.getElementById('public-intake')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    const el = document.getElementById('public-intake');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      onOpenIntakePortal();
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      {/* Top Public Header */}
+      <header className="border-b border-slate-800 bg-slate-950/95 sticky top-0 z-30 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <button
+            onClick={() => setPageView('home')}
+            className="flex items-center gap-2.5 text-left cursor-pointer shrink-0"
+          >
+            <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm sm:text-base font-bold tracking-tight text-white">DealCycle</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                  .co
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider hidden sm:block">
+                Real Estate Development Operating System
+              </span>
+            </div>
+          </button>
+
+          <nav className="hidden md:flex items-center gap-1 text-xs">
+            <button
+              onClick={() => setPageView('home')}
+              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
+                pageView === 'home' ? 'bg-slate-900 text-emerald-300' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Platform
+            </button>
+            <button
+              onClick={() => setPageView('competitors')}
+              className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
+                pageView === 'competitors' ? 'bg-slate-900 text-emerald-300' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Why DealCycle (vs. Competitors)
+            </button>
+            <button
+              onClick={scrollToIntake}
+              className="px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white cursor-pointer transition-colors"
+            >
+              Submit a Property
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPageView(pageView === 'competitors' ? 'home' : 'competitors')}
+              className="md:hidden px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-200 cursor-pointer"
+            >
+              {pageView === 'competitors' ? 'Home' : 'Compare'}
+            </button>
+            <button
+              onClick={onEnterPlatform}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs cursor-pointer transition-colors"
+            >
+              <span>Launch DealCycle</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* DEDICATED COMPETITORS COMPARISON PAGE                           */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {pageView === 'competitors' ? (
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-12 space-y-10">
+          <div className="space-y-4">
+            <button
+              onClick={() => setPageView('home')}
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-emerald-300 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Front Page
+            </button>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+              <Scale className="w-3.5 h-3.5" /> Market Comparison · Honest Lifecycle Audit
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight max-w-3xl">
+              Why DealCycle Replaces Four Disconnected Point Tools
+            </h1>
+            <p className="text-sm text-slate-300 max-w-3xl leading-relaxed">
+              Most real estate software only solves <span className="text-white font-semibold">one slice</span> of the development lifecycle.
+              Teams end up stitching together Dealpath for sourcing, Excel for LIHTC underwriting, Procore for field tasks, and Rabbet or Northspyre for draws — losing data at every handoff.
+              <span className="text-emerald-300 font-semibold"> DealCycle runs the entire cycle in one multi-tenant PostgreSQL 18 operating system.</span>
+            </p>
+          </div>
+
+          {/* Side-by-Side Comparison Matrix */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th className="py-4 px-5 min-w-[260px]">Enterprise Development Capability</th>
+                  <th className="py-4 px-4 text-center text-emerald-400 font-bold bg-emerald-500/5">DealCycle</th>
+                  <th className="py-4 px-4 text-center">Rabbet</th>
+                  <th className="py-4 px-4 text-center">Northspyre</th>
+                  <th className="py-4 px-4 text-center">Dealpath</th>
+                  <th className="py-4 px-4 text-center">Procore</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {COMPETITOR_ROWS.map((row) => (
+                  <tr key={row.capability} className="hover:bg-slate-950/40">
+                    <td className="py-3.5 px-5 font-medium text-slate-200">{row.capability}</td>
+                    <td className="py-3.5 px-4 text-center bg-emerald-500/5">{renderCell(row.dealcycle, true)}</td>
+                    <td className="py-3.5 px-4 text-center">{renderCell(row.rabbet)}</td>
+                    <td className="py-3.5 px-4 text-center">{renderCell(row.northspyre)}</td>
+                    <td className="py-3.5 px-4 text-center">{renderCell(row.dealpath)}</td>
+                    <td className="py-3.5 px-4 text-center">{renderCell(row.procore)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-950/90 border-t-2 border-slate-700">
+                  <td className="py-4 px-5 font-bold text-white">
+                    Published / Typical Market Pricing
+                    <div className="text-[10px] font-normal text-slate-400 mt-0.5">
+                      Based on public pricing &amp; industry benchmarks
+                    </div>
+                  </td>
+                  <td className="py-4 px-4 text-center bg-emerald-500/10 align-top">
+                    <div className="font-bold text-emerald-300">Unlimited Users</div>
+                    <div className="text-[10px] text-slate-300 mt-0.5">Per Active Build · Cycle AI Included · Request Quote</div>
+                  </td>
+                  <td className="py-4 px-4 text-center align-top">
+                    <div className="font-mono font-semibold text-slate-200">$375–$840/mo</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">per project ($15k/yr min; Lender quote-only)</div>
+                  </td>
+                  <td className="py-4 px-4 text-center align-top">
+                    <div className="font-mono font-semibold text-slate-200">$10k–$15k+/yr</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">quote-only starting; integrations extra</div>
+                  </td>
+                  <td className="py-4 px-4 text-center align-top">
+                    <div className="font-mono font-semibold text-slate-200">$15k–$50k+/yr</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">seat-based quote (5-seat min)</div>
+                  </td>
+                  <td className="py-4 px-4 text-center align-top">
+                    <div className="font-mono font-semibold text-slate-200">$10k–$80k+/yr</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">ACV volume + $5k–$50k onboarding</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Where Each Competitor Stops */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            {[
+              {
+                name: 'vs. Rabbet',
+                stops: 'Strong on construction draws & lender compliance, but has zero pre-dev pipeline, zero LIHTC underwriting, zero SOW task gating, and zero permit correction workflows.',
+                win: 'DealCycle connects pre-dev underwriting, contracts, permits, AND lender draws in one funnel.',
+              },
+              {
+                name: 'vs. Northspyre',
+                stops: 'Strong owner-side ACR and budget forecasting, but lacks deterministic LIHTC 4%/9% underwriting, HUD QCT/DDA mapping, and municipal permit plan-check tracking.',
+                win: 'DealCycle gives developers ACR forecasting PLUS full pre-dev & entitlement intelligence.',
+              },
+              {
+                name: 'vs. Dealpath',
+                stops: 'Built for institutional acquisitions and deal pipelines, then stops cold at closing — forcing teams onto another platform for construction.',
+                win: 'DealCycle graduates a deal from Stage 12 straight into Active Execution in 1 click.',
+              },
+              {
+                name: 'vs. Procore',
+                stops: 'Built for general contractors in the field, not for developers managing LIHTC capital stacks, tax-exempt bond tests, syndicators, or CDC workforce impact.',
+                win: 'DealCycle is built developer-first — while still giving GCs a clean helper & hours log.',
+              },
+            ].map((c) => (
+              <div key={c.name} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2.5">
+                <div className="font-bold text-white text-sm">{c.name}</div>
+                <p className="text-slate-400 leading-relaxed">{c.stops}</p>
+                <div className="pt-2 border-t border-slate-800 text-emerald-300 font-medium leading-relaxed">
+                  {c.win}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom CTA */}
+          <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-lg font-bold text-white">See the Full DealCycle Funnel Live</div>
+              <p className="text-xs text-slate-400 mt-1">
+                Walk through both the 6-Step Developer Funnel and the 4-Step Lender / Syndicator Funnel right now.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                onClick={onEnterPlatform}
+                className="px-5 py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Open DealCycle Platform</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={scrollToIntake}
+                className="px-5 py-2.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer"
+              >
+                Submit a Property Opportunity
+              </button>
+            </div>
+          </div>
+        </main>
+      ) : (
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* MAIN FRONT LANDING PAGE                                         */
+        /* ═══════════════════════════════════════════════════════════════ */
+        <main className="flex-1">
+          {/* HERO */}
+          <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 space-y-8">
+            <div className="space-y-4 max-w-4xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+                <Sparkles className="w-3.5 h-3.5" /> Multi-Tenant Development OS · Powered by Cycle AI · PostgreSQL 18
+              </div>
+              <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-tight leading-[1.12]">
+                One Operating System From Raw Land to Stabilized Building.
+              </h1>
+              <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-3xl">
+                DealCycle unifies <span className="text-white font-medium">12-stage deal sourcing</span>,{' '}
+                <span className="text-white font-medium">deterministic 4%/9% LIHTC underwriting</span>,{' '}
+                <span className="text-white font-medium">live HUD QCT/DDA &amp; FEMA GIS mapping</span>,{' '}
+                <span className="text-white font-medium">contract-gated SOW &amp; permit execution</span>,{' '}
+                <span className="text-white font-medium">bank-grade ACR &amp; lender draws</span>, and an optional{' '}
+                <span className="text-emerald-300 font-medium">Workforce &amp; CDC Impact Program</span> — for projects of any scale (10 to 5,000+ units).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                onClick={onEnterPlatform}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
+              >
+                <span>Enter DealCycle Funnel</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setPageView('competitors')}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <Scale className="w-4 h-4 text-emerald-400" />
+                <span>Compare vs. Rabbet, Northspyre &amp; Dealpath</span>
+              </button>
+              <button
+                onClick={scrollToIntake}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-slate-800 hover:border-emerald-500/40 text-slate-200 hover:text-white font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <span>Submit a Property</span>
+              </button>
+            </div>
+
+            {/* Proof Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+              {[
+                ['6-Step + 4-Step', 'Developer & Lender Funnels'],
+                ['Zero Unit Cap', '10 to 5,000+ Units Agnostic'],
+                ['Cycle Built-In AI', 'Zero Customer API Keys Needed'],
+                ['248/248 Gates', 'PostgreSQL 18 + RBAC Verified'],
+              ].map(([val, lbl]) => (
+                <div key={lbl} className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-lg font-bold font-mono text-emerald-400">{val}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{lbl}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* TWO-SIDED FUNNEL OVERVIEW */}
+          <section className="border-t border-slate-800 bg-slate-900/30 py-14">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <div className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                    Two Sides of Every Transaction
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                    One Cohesive Funnel for Developers &amp; Lenders
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setPageView('competitors')}
+                  className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                >
+                  See full competitor comparison <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid lg:grid-cols-2 gap-6 text-xs">
+                <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white text-base flex items-center gap-2">
+                      <GitBranch className="w-4 h-4 text-emerald-400" /> Developer Funnel (6 Steps)
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">BORROWER SIDE</span>
+                  </div>
+                  <ol className="space-y-2.5 text-slate-300">
+                    <li><span className="font-mono text-emerald-400 mr-2">01.</span> <strong className="text-white">Plan &amp; Pre-Development</strong> — 12-stage Deal Pipeline, LIHTC Feasibility &amp; live QCT/DDA/FEMA GIS lookup.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">02.</span> <strong className="text-white">Design, Permits &amp; Contracts</strong> — Contract-gated SOW Kanban, City Plan-Check Corrections &amp; 30-Party Legal.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">03.</span> <strong className="text-white">Budget &amp; Forecast</strong> — Balanced Capital Stack, Live ACR Budget Lines &amp; Change Orders.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">04.</span> <strong className="text-white">Central Inbox, Vendors &amp; Documents</strong> — 9-category Vault, Side-by-Side Document Reviewer &amp; Task-Linked Messages.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">05.</span> <strong className="text-white">Package &amp; Submit Draws</strong> — Lender-ready draw builder with hard Lien Waiver &amp; budget compliance gates.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">06.</span> <strong className="text-white">Report Across Portfolio &amp; Impact</strong> — Executive Portfolio, AI Risk Intelligence &amp; optional Workforce/CDC Impact.</li>
+                  </ol>
+                </div>
+
+                <div className="bg-slate-900 border border-sky-500/30 rounded-2xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white text-base flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-sky-400" /> Lender, Syndicator &amp; CPA Funnel (4 Steps)
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono text-[10px]">CAPITAL SIDE</span>
+                  </div>
+                  <ol className="space-y-2.5 text-slate-300">
+                    <li><span className="font-mono text-sky-400 mr-2">01.</span> <strong className="text-white">Receive &amp; Review Draws</strong> — Standardized borrower draw packages, pay apps, and supporting documentation.</li>
+                    <li><span className="font-mono text-sky-400 mr-2">02.</span> <strong className="text-white">Verify &amp; Control Funding</strong> — Automated compliance checks, lien waiver gates, contract coverage &amp; permit clearance.</li>
+                    <li><span className="font-mono text-sky-400 mr-2">03.</span> <strong className="text-white">Track Budgets &amp; Forecast Costs</strong> — Line-by-line ACR monitoring, change order impact &amp; 25% Bond / LIHTC basis readiness.</li>
+                    <li><span className="font-mono text-sky-400 mr-2">04.</span> <strong className="text-white">See Risk Across the Portfolio</strong> — Cross-project risk alerts, blocked milestones, and multi-tenant audit logs.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 6 CORE CAPABILITY PILLARS */}
+          <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 space-y-8">
+            <div>
+              <div className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                Built-In Proprietary Capabilities
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                Everything Modern Development Teams Actually Use
+              </h2>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              {[
+                {
+                  icon: Sparkles,
+                  title: 'Cycle — Built-In Managed AI Agent',
+                  desc: 'Works seamlessly in every client account with zero API key setup. Reads live PostgreSQL projects, blockers, permits, contracts, and ACR budgets — backed by an operator-managed model-agnostic router.',
+                },
+                {
+                  icon: MapPin,
+                  title: 'Live HUD QCT/DDA, FEMA & OZ GIS Map',
+                  desc: 'Type any US address to automatically verify 130% LIHTC Basis Boost eligibility (QCT/DDA), FEMA Flood Zone (NFHL), Federal Opportunity Zone, and Census Tract — 1-click apply to underwriting.',
+                },
+                {
+                  icon: FileSearch,
+                  title: 'Side-by-Side Document Reviewer & Vault',
+                  desc: '9-bucket real estate development taxonomy with automatic sheet/revision classification and a split-screen human-in-the-loop reviewer so teams catch and fix any typo before committing.',
+                },
+                {
+                  icon: Landmark,
+                  title: 'Contract-Gated SOW & Municipal Permits',
+                  desc: 'No task proceeds without contract coverage. Executing a missing contract automatically unblocks linked SOW tasks, while city plan-check correction items track cleanly to approval.',
+                },
+                {
+                  icon: DollarSign,
+                  title: 'Live ACR, Change Orders & Lender Draws',
+                  desc: 'Exact-decimal PostgreSQL construction finance with hard 422 Lien Waiver & budget-overrun gates, 4%/9% LIHTC Pencil Test, Stress Tests, and 1-click Excel (.csv) export.',
+                },
+                {
+                  icon: HardHat,
+                  title: 'Optional Workforce & CDC Impact + Consulting',
+                  desc: 'Purposeful developers can toggle on the 7-Gate Workforce & CHW Support Program with a strict 3-Record Privacy Firewall (GC/Funders never see CHW support records), HUD Section 3 tracking, and implementation consulting.',
+                },
+              ].map(({ icon: Icon, title, desc }) => (
+                <div key={title} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="font-bold text-white text-sm">{title}</div>
+                  <p className="text-slate-400 leading-relaxed">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* FULL 12-STAGE PROGRESSIVE UNDERWRITING ARCHITECTURE */}
+          <section className="border-t border-slate-800 bg-slate-900/20 py-14">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+              <div>
+                <div className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                  Progressive Stage-Gate Discipline
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                  12 Gated Stages — Capital Escalates Only When a Deal Earns It
+                </h2>
+                <p className="text-sm text-slate-400 mt-1.5 max-w-3xl">
+                  Every opportunity advances through twelve structured hurdles before breaking ground — preventing teams from burning non-recoverable civil, legal, and predevelopment dollars on un-financeable sites.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
+                {[
+                  ['01. Lead', 'Raw land lead, broker package, or faith-based / municipal inquiry'],
+                  ['02. Intake', 'Structured property record with APN, sponsor contact, and parcel docs'],
+                  ['03. Initial Screen', 'Density, parcel geometry, and optional tenant unit screening'],
+                  ['04. Site Qualification', 'Zoning, setbacks, flood zone (FEMA), QCT/DDA, and abnormal site costs'],
+                  ['05. Prelim Underwriting', 'Draft Sources & Uses, 4%/9% LIHTC sizing, and 25% Bond Rule test'],
+                  ['06. Due Diligence', 'Phase I/II ESA, Geotech, ALTA Survey, Market Study, and Title'],
+                  ['07. Site Control', 'Executed PSA, Purchase Option, or Institutional Ground Lease'],
+                  ['08. Full Underwriting', 'GMP hard costs, syndicator pricing, debt sizing, and 4-case stress tests'],
+                  ['09. Investment Committee', 'Delegated authority sign-off ($25k–$1M+) and predev spending cap'],
+                  ['10. Financing', 'State bond allocation, LIHTC reservation, soft funds, and loan docs'],
+                  ['11. Financial Closing', 'Balanced capital stack, 30-party closing checklist, and predev reimbursement'],
+                  ['12. Active Construction', '1-click graduation into SOW Tasks, Permits, Contracts, ACR & Lender Draws'],
+                ].map(([stage, desc]) => (
+                  <div key={stage} className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+                    <div className="font-mono font-bold text-emerald-400">{stage}</div>
+                    <div className="text-slate-400 leading-relaxed">{desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* UNDERWRITING, STRESS TESTS & GOVERNANCE DEEP DIVE */}
+          <section className="border-t border-slate-800 py-14">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 grid md:grid-cols-3 gap-6 text-xs">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-2.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400 font-bold">
+                  Yield Staircase &amp; Deterministic Math
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Reconciles <strong className="text-white">Zoning Max → Planning Yield → Underwritten Yield</strong> after setbacks, parking, and stormwater. Underwriting runs in deterministic server code (TDC, Eligible Basis, 25% Bond Test, DSCR-sized permanent mortgage, and 15% Developer Fee cap) — never fragile spreadsheets or AI guesswork.
+                </p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-2.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400 font-bold">
+                  4-Case Stress Testing &amp; Resilience
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Every deal is stress-tested against construction inflation (+10%–12%), operating expense hikes (+20%), interest rate shocks (+100–200 bps), and equity pricing drops — showing immediately whether deferred developer fee absorbs the gap and rating each deal <strong className="text-white">Resilient, Moderate, Fragile, or Vulnerable</strong>.
+                </p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-2.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400 font-bold">
+                  Multi-Tenant Governance &amp; Audit Ledger
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Strict <strong className="text-white">PostgreSQL 18 tenant isolation</strong>, role-based access control (RBAC), immutable audit events, state-machine transition logs, Two-Tier Admin (<strong className="text-white">Team Admin</strong> + <strong className="text-white">Master Admin God View</strong>), and a dedicated <strong className="text-sky-300">Lender &amp; Syndicator Desk</strong>.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* PRICING MODEL & PLANS (Value-First, Unlimited Users, Quote-Based Enterprise) */}
+          <section id="pricing" className="border-t border-slate-800 bg-slate-900/20 py-14">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <div className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                    Simple, Aligned Pricing Architecture
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                    Unlimited Users. No Per-Seat Fees. Built-In Cycle AI Included.
+                  </h2>
+                  <p className="text-sm text-slate-400 mt-1.5 max-w-3xl">
+                    Invite your architects, civil engineers, GCs, syndicators, lenders, and CPAs at zero extra seat cost. Scale cleanly from a single 50-unit community build to a multi-billion-dollar institutional portfolio.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-5 text-xs">
+                {[
+                  {
+                    tier: '1. Pre-Development Studio',
+                    badge: 'Before Breaking Ground',
+                    priceLabel: 'Flat Monthly · Unlimited Team Seats',
+                    desc: 'For developers and acquisitions teams sourcing land, running deterministic LIHTC underwriting, and clearing feasibility before committing hard capital.',
+                    bullets: [
+                      '12-Stage Deal Pipeline & Public Intake Form',
+                      '4%/9% LIHTC Pencil Test & 25% Bond Rule',
+                      'Live HUD QCT/DDA, FEMA Flood & OZ GIS Map',
+                      'Built-In Cycle AI & Excel (.csv) Pro Forma Export',
+                    ],
+                    highlight: false,
+                  },
+                  {
+                    tier: '2. Active Development OS',
+                    badge: 'Full Deal Room · Everybody in the Room',
+                    priceLabel: 'Per Active Build · Soft-Cost Eligible',
+                    desc: 'One shared room for the entire development team — invite your Architects, Engineers, GC, Lender, Syndicator & CPA at zero extra seat cost.',
+                    bullets: [
+                      'Everything in Pre-Development Studio',
+                      'Contract-Gated SOW Tasks, Permits & 30-Party Legal',
+                      'Live ACR, Change Orders & Side-by-Side Doc Reviewer',
+                      'Includes Lender, Syndicator & CPA Review Desk (Waterfalls, Loan-in-Balance & Draws)',
+                    ],
+                    highlight: true,
+                  },
+                  {
+                    tier: '3. Enterprise, Impact & Consulting',
+                    badge: 'Multi-Project + Workforce / CDC Add-On',
+                    priceLabel: 'Custom Portfolio & Advisory Engagement',
+                    desc: 'For multi-project portfolios, housing authorities, and purposeful developers adding Workforce & CDC Impact programs with hands-on implementation support.',
+                    bullets: [
+                      'Multi-Project Portfolio & Master Admin Controls',
+                      'Optional Workforce & CDC Impact Module (7 Gates, 240h Curriculum, Section 3)',
+                      'Strict 3-Record Privacy Firewall for Confidential CHW Support',
+                      'Hands-On Implementation & Program Consulting Services',
+                    ],
+                    highlight: false,
+                  },
+                ].map((p) => (
+                  <div
+                    key={p.tier}
+                    className={`rounded-2xl p-5 flex flex-col justify-between space-y-5 border ${
+                      p.highlight
+                        ? 'bg-slate-900 border-emerald-500/50 shadow-lg shadow-emerald-950/40'
+                        : 'bg-slate-900/80 border-slate-800'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded font-mono text-[10px] uppercase ${
+                          p.highlight
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-slate-800 text-slate-300 border border-slate-700'
+                        }`}
+                      >
+                        {p.badge}
+                      </span>
+                      <div>
+                        <div className="text-base font-bold text-white">{p.tier}</div>
+                        <div className="text-[11px] font-mono text-emerald-400 mt-1">{p.priceLabel}</div>
+                      </div>
+                      <p className="text-slate-400 leading-relaxed">{p.desc}</p>
+                      <ul className="space-y-1.5 pt-2 border-t border-slate-800/80 text-slate-300">
+                        {p.bullets.map((b) => (
+                          <li key={b} className="flex items-start gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      onClick={scrollToIntake}
+                      className={`w-full py-2.5 rounded-lg font-bold text-xs cursor-pointer transition-colors ${
+                        p.highlight
+                          ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
+                          : 'bg-slate-950 hover:bg-slate-800 border border-slate-700 text-white'
+                      }`}
+                    >
+                      Request Custom Quote
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* FRONT-AND-CENTER PUBLIC PROPERTY & PARTNERSHIP INTAKE FORM */}
+          <section id="public-intake" className="border-t border-slate-800 bg-slate-900/30 py-14 px-4 sm:px-6">
+            <PublicIntakePortal
+              onSubmitOpportunity={onSubmitOpportunity || (() => {})}
+              minUnits={minUnits}
+            />
+          </section>
+        </main>
+      )}
+
+      <footer className="border-t border-slate-900 py-5 px-4 text-center text-xs text-slate-500">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>DealCycle (dealcycle.co) · Multi-Tenant Real Estate Development Operating System</span>
+          <div className="flex items-center gap-4">
+            <button onClick={() => setPageView('home')} className="hover:text-emerald-400 cursor-pointer">Platform</button>
+            <button onClick={() => setPageView('competitors')} className="hover:text-emerald-400 cursor-pointer">Competitors</button>
+            <button onClick={scrollToIntake} className="hover:text-emerald-400 cursor-pointer">Submit Property</button>
+            <button onClick={onEnterPlatform} className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer">Sign In</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
