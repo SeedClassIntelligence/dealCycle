@@ -124,7 +124,7 @@ app.use('/api/finance',         protect, resolveOrganizationContext, require('./
 app.use('/api/workspace',       protect, resolveOrganizationContext, require('./routes/workspace'));
 app.use('/api/workforce',       protect, resolveOrganizationContext, require('./routes/workforce'));
 app.use('/api/automations',     protect, resolveOrganizationContext, require('./routes/automations'));
-app.use('/api/admin',           protect, resolveOrganizationContext, adminOnly, require('./routes/admin'));
+app.use('/api/admin',           protect, resolveOrganizationContext, require('./routes/admin'));
 
 // ── HEALTH CHECK (public) ──────────────────────
 app.get('/health', (req, res) => {

@@ -7,10 +7,19 @@ const express = require('express');
 const router = express.Router();
 const adminRepo = require('../db/repositories/admin.repo');
 const invitationsRepo = require('../db/repositories/invitations.repo');
+const { adminOnly } = require('../middleware/auth');
 const { query } = require('../db/pool');
 
+function adminOrOrgAdmin(req, res, next) {
+  const perms = req.authorization?.permissions || [];
+  if (perms.includes('platform:admin:stats') || perms.includes('org:admin:manage')) {
+    return next();
+  }
+  return res.status(403).json({ error: 'Forbidden — admin access required' });
+}
+
 // Platform overview stats
-router.get('/stats', async (req, res, next) => {
+router.get('/stats', adminOnly, async (req, res, next) => {
   try {
     const stats = await adminRepo.getStats();
     res.json(stats);
@@ -20,7 +29,7 @@ router.get('/stats', async (req, res, next) => {
 });
 
 // All organizations
-router.get('/orgs', async (req, res, next) => {
+router.get('/orgs', adminOnly, async (req, res, next) => {
   try {
     const orgs = await adminRepo.getOrganizations();
     res.json(orgs);
@@ -29,7 +38,7 @@ router.get('/orgs', async (req, res, next) => {
   }
 });
 
-router.get('/orgs/:id', async (req, res, next) => {
+router.get('/orgs/:id', adminOnly, async (req, res, next) => {
   try {
     const org = await adminRepo.getOrgById(req.params.id);
     if (!org) return res.status(404).json({ error: 'Not found' });
@@ -40,7 +49,7 @@ router.get('/orgs/:id', async (req, res, next) => {
 });
 
 // Inbound public intake, demo & consulting requests queue
-router.get('/inbound-requests', async (req, res, next) => {
+router.get('/inbound-requests', adminOrOrgAdmin, async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT * FROM public_intake_requests
@@ -53,7 +62,7 @@ router.get('/inbound-requests', async (req, res, next) => {
   }
 });
 
-router.patch('/inbound-requests/:id', async (req, res, next) => {
+router.patch('/inbound-requests/:id', adminOrOrgAdmin, async (req, res, next) => {
   try {
     const { status, generateInvite, roleId } = req.body || {};
     const existing = await query('SELECT * FROM public_intake_requests WHERE id = $1', [req.params.id]);
@@ -97,7 +106,7 @@ router.patch('/inbound-requests/:id', async (req, res, next) => {
 });
 
 // Health check (detailed)
-router.get('/health', async (req, res) => {
+router.get('/health', adminOnly, async (req, res) => {
   res.json({
     status: 'ok',
     services: {
