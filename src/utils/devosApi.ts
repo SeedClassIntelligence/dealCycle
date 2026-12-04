@@ -294,6 +294,26 @@ export const devosApi = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  listWebhookLogs: () => apiFetch<{ logs: any[] }>('/api/automations/webhooks/logs'),
+  testAutomationWebhook: (webhookUrl: string) =>
+    apiFetch<{ log: any }>('/api/automations/webhooks/test', {
+      method: 'POST',
+      body: JSON.stringify({ webhookUrl }),
+    }),
+  listSignatures: (projectId?: string) =>
+    apiFetch<{ signatures: any[] }>(
+      projectId ? `/api/automations/signatures?projectId=${encodeURIComponent(projectId)}` : '/api/automations/signatures'
+    ),
+  createSignatureEnvelope: (body: any) =>
+    apiFetch<{ signature: any }>('/api/automations/signatures', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  signDocumentEnvelope: (signatureId: string, signatureMode: 'TYPED' | 'DRAWN', signatureData: string) =>
+    apiFetch<{ signature: any }>(`/api/automations/signatures/${signatureId}/sign`, {
+      method: 'POST',
+      body: JSON.stringify({ signatureMode, signatureData }),
+    }),
 
   // Construction Finance, Live ACR, Change Orders & Lender Draws (DEVOS-CF-1)
   getProjectACR: (projectId: string) =>

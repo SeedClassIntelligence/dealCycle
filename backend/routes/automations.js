@@ -1,8 +1,10 @@
 // ══════════════════════════════════════════════════════════════
 // routes/automations.js
-// Role-Based 1-Click Automation Templates + Vendor Invoice Circulation
+// Role-Based 1-Click Automations, Live Outbound Webhook Dispatcher,
+// Vendor Invoice Circulation & Native In-Platform E-Signatures
 // ══════════════════════════════════════════════════════════════
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const { query } = require('../db/pool');
 
@@ -14,9 +16,81 @@ const DEFAULT_TEMPLATES = [
   { key: 'draw_waiver_cycle', role: 'Lender / CPA', title: 'Lender Draw & Unconditional Waiver Cycle', desc: 'Enforces Conditional Lien Waivers before funding and triggers Unconditional Waiver collection after disbursement.', defaultEnabled: true },
   { key: 'qbo_yardi_digest', role: 'Finance & Accounting', title: 'Weekly QuickBooks / Yardi Accounting Export Ready', desc: 'Packages approved vendor invoices and ACR draw lines into accounting-ready CSV format with zero double-entry.', defaultEnabled: false },
   { key: 'workforce_continuity_60', role: 'Workforce & CDC', title: '60%-Complete Workforce Continuity Trigger', desc: 'Automatically opens next-site readiness review when an active workforce-enabled build passes 60% completion.', defaultEnabled: true },
-  { key: 'n8n_webhook_bridge', role: 'Enterprise / Ops', title: 'Open-Source n8n / Webhook Event Bridge', desc: 'Streams real-time DealCycle events (Draw Approved, Invoice Submitted, Permit Cleared) to n8n, Slack, Teams, or Gmail.', defaultEnabled: false },
+  { key: 'n8n_webhook_bridge', role: 'Enterprise / Ops', title: 'Open-Source n8n / Webhook Event Bridge', desc: 'Streams real-time DealCycle events (Invoice Submitted, Document Signed, Draw Approved) to n8n, Make, Zapier, Slack, or your own server.', defaultEnabled: false },
 ];
 
+// ── Live Outbound Webhook Dispatcher ───────────────────────────
+async function sendSingleWebhook(organizationId, templateKey, targetUrl, eventType, payload) {
+  const envelope = {
+    source: 'dealcycle.co',
+    event: eventType,
+    organizationId,
+    timestamp: new Date().toISOString(),
+    data: payload,
+  };
+  const bodyStr = JSON.stringify(envelope);
+  const sig = crypto
+    .createHmac('sha256', process.env.JWT_SECRET || 'dealcycle-webhook-secret')
+    .update(bodyStr)
+    .digest('hex');
+
+  let httpStatus = null;
+  let success = false;
+  let responseExcerpt = '';
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const resp = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-DealCycle-Event': eventType,
+        'X-DealCycle-Signature': `sha256=${sig}`,
+      },
+      body: bodyStr,
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    httpStatus = resp.status;
+    success = resp.ok;
+    const txt = await resp.text().catch(() => '');
+    responseExcerpt = txt.slice(0, 300) || `HTTP ${resp.status}`;
+  } catch (err) {
+    responseExcerpt = err?.name === 'AbortError' ? 'Timeout after 6s' : (err?.message || 'Network error').slice(0, 300);
+  }
+
+  const logId = `whk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const { rows } = await query(
+    `INSERT INTO automation_webhook_logs (
+       id, organization_id, template_key, event_type, target_url,
+       payload_json, http_status, success, response_excerpt
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+    [logId, organizationId, templateKey, eventType, targetUrl, envelope, httpStatus, success, responseExcerpt]
+  );
+  return rows[0];
+}
+
+async function dispatchAutomationWebhooks(organizationId, eventType, payload) {
+  try {
+    const { rows } = await query(
+      `SELECT template_key, webhook_url FROM organization_automations
+       WHERE organization_id = $1 AND enabled = TRUE
+         AND webhook_url IS NOT NULL AND webhook_url ~ '^https?://'`,
+      [organizationId]
+    );
+    if (!rows.length) return [];
+    const results = [];
+    for (const r of rows) {
+      results.push(await sendSingleWebhook(organizationId, r.template_key, r.webhook_url, eventType, payload));
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+// ── Automation Templates & Webhooks ────────────────────────────
 router.get('/templates', async (req, res, next) => {
   try {
     const { rows } = await query(
@@ -58,6 +132,45 @@ router.put('/templates/:key', async (req, res, next) => {
   }
 });
 
+router.get('/webhooks/logs', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, template_key, event_type, target_url, http_status, success, response_excerpt, dispatched_at
+       FROM automation_webhook_logs
+       WHERE organization_id = $1
+       ORDER BY dispatched_at DESC
+       LIMIT 30`,
+      [req.organizationId]
+    );
+    res.json({ logs: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/webhooks/test', async (req, res, next) => {
+  try {
+    const targetUrl = String(req.body?.webhookUrl || '').trim();
+    if (!/^https?:\/\//i.test(targetUrl)) {
+      return res.status(400).json({ error: 'Please enter a valid http:// or https:// webhook URL first.' });
+    }
+    const log = await sendSingleWebhook(
+      req.organizationId,
+      'n8n_webhook_bridge',
+      targetUrl,
+      'dealcycle.webhook.test',
+      {
+        message: 'Live test event dispatched from DealCycle Automations & Invoices.',
+        triggeredBy: req.user?.email || 'workspace-user',
+      }
+    );
+    res.json({ log });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Vendor Invoice Circulation ─────────────────────────────────
 router.get('/invoices', async (req, res, next) => {
   try {
     const params = [req.organizationId];
@@ -99,6 +212,8 @@ router.post('/invoices', async (req, res, next) => {
       Boolean(waiverAttached),
       notes ? String(notes).trim() : null,
     ]);
+    // Fire outbound webhooks asynchronously (non-blocking)
+    dispatchAutomationWebhooks(req.organizationId, 'invoice.submitted', rows[0]);
     res.status(201).json({ invoice: rows[0] });
   } catch (err) {
     if (err.code === '23505') {
@@ -123,7 +238,108 @@ router.patch('/invoices/:id/status', async (req, res, next) => {
       RETURNING *
     `, [status, req.params.id, req.organizationId]);
     if (rows.length === 0) return res.status(404).json({ error: 'Invoice not found' });
+    dispatchAutomationWebhooks(req.organizationId, 'invoice.status_changed', rows[0]);
     res.json({ invoice: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Native In-Platform E-Signatures (SHA-256 Audit Trail) ──────
+router.get('/signatures', async (req, res, next) => {
+  try {
+    const params = [req.organizationId];
+    let sql = 'SELECT * FROM document_signatures WHERE organization_id = $1';
+    if (req.query.projectId) {
+      sql += ' AND project_id = $2';
+      params.push(req.query.projectId);
+    }
+    sql += ' ORDER BY created_at DESC';
+    const { rows } = await query(sql, params);
+    res.json({ signatures: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/signatures', async (req, res, next) => {
+  try {
+    const { projectId, documentTitle, documentType, documentBody, signerName, signerEmail, signerRole } = req.body || {};
+    if (!documentTitle || !documentBody || !signerName || !signerEmail) {
+      return res.status(400).json({ error: 'Document title, body, signer name, and signer email are required.' });
+    }
+    const id = `sig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const { rows } = await query(`
+      INSERT INTO document_signatures (
+        id, organization_id, project_id, document_title, document_type,
+        document_body, signer_name, signer_email, signer_role, status
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'PENDING')
+      RETURNING *
+    `, [
+      id,
+      req.organizationId,
+      projectId || null,
+      String(documentTitle).trim(),
+      String(documentType || 'Conditional Lien Waiver').trim(),
+      String(documentBody).trim(),
+      String(signerName).trim(),
+      String(signerEmail).trim().toLowerCase(),
+      String(signerRole || 'Subcontractor').trim(),
+    ]);
+    dispatchAutomationWebhooks(req.organizationId, 'document.signature_requested', rows[0]);
+    res.status(201).json({ signature: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/signatures/:id/sign', async (req, res, next) => {
+  try {
+    const { signatureMode, signatureData } = req.body || {};
+    if (!signatureData || !String(signatureData).trim()) {
+      return res.status(400).json({ error: 'A typed or drawn signature is required to execute this document.' });
+    }
+
+    const existing = await query(
+      'SELECT * FROM document_signatures WHERE id = $1 AND organization_id = $2',
+      [req.params.id, req.organizationId]
+    );
+    if (existing.rows.length === 0) return res.status(404).json({ error: 'Signature envelope not found.' });
+    const doc = existing.rows[0];
+    if (doc.status === 'SIGNED') return res.status(409).json({ error: 'Document is already executed and sealed.' });
+
+    const signedAt = new Date().toISOString();
+    const signerIp = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const mode = signatureMode === 'DRAWN' ? 'DRAWN' : 'TYPED';
+
+    // Cryptographic SHA-256 seal binding document content + signer identity + timestamp
+    const documentHash = crypto
+      .createHash('sha256')
+      .update(`${doc.id}|${doc.document_title}|${doc.document_body}|${doc.signer_name}|${doc.signer_email}|${signedAt}|${mode}`)
+      .digest('hex');
+
+    const { rows } = await query(`
+      UPDATE document_signatures
+      SET signature_mode = $1,
+          signature_data = $2,
+          status = 'SIGNED',
+          document_hash = $3,
+          signer_ip = $4,
+          signed_at = $5
+      WHERE id = $6 AND organization_id = $7
+      RETURNING *
+    `, [mode, String(signatureData), documentHash, signerIp, signedAt, doc.id, req.organizationId]);
+
+    dispatchAutomationWebhooks(req.organizationId, 'document.signed', {
+      id: rows[0].id,
+      documentTitle: rows[0].document_title,
+      documentType: rows[0].document_type,
+      signerName: rows[0].signer_name,
+      signerEmail: rows[0].signer_email,
+      documentHash: rows[0].document_hash,
+      signedAt: rows[0].signed_at,
+    });
+    res.json({ signature: rows[0] });
   } catch (err) {
     next(err);
   }
