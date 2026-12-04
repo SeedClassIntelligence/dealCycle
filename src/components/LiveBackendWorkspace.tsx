@@ -23,6 +23,7 @@ import { AdminPage } from './AdminPage';
 import { WorkforceImpactPage } from './WorkforceImpactPage';
 import { LenderSyndicatorDesk } from './LenderSyndicatorDesk';
 import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
+import { FeasibilityDeepAnalytics } from './FeasibilityDeepAnalytics';
 import { ActiveView } from './Navigation';
 import { InfoTooltip } from './InfoTooltip';
 import {
@@ -1267,6 +1268,12 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
               </div>
             )}
           </div>
+
+          <FeasibilityDeepAnalytics
+            uwInputs={uwInputs}
+            parcelResult={parcelResult}
+            onStatus={(msg) => setStatusMsg(msg)}
+          />
         </div>
       )}
 
