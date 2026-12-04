@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Building2, LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertTriangle, Send } from 'lucide-react';
-import { devosApi, loginLive, DevosUser } from '../utils/devosApi';
+import { devosApi, loginLive, signupOrganizationLive, DevosUser } from '../utils/devosApi';
 
 interface AuthGateProps {
   initialInviteToken?: string;
@@ -13,7 +13,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onAuthenticated,
   onBackToLanding,
 }) => {
-  const [mode, setMode] = useState<'login' | 'accept_invite' | 'request_access'>(
+  const [mode, setMode] = useState<'login' | 'signup' | 'accept_invite'>(
     initialInviteToken ? 'accept_invite' : 'login'
   );
   const [email, setEmail] = useState('');
@@ -22,11 +22,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [fullName, setFullName] = useState('');
   const [invitePassword, setInvitePassword] = useState('');
 
-  // Request Demo / New Organization Access
-  const [reqOrg, setReqOrg] = useState('');
-  const [reqName, setReqName] = useState('');
-  const [reqEmail, setReqEmail] = useState('');
-  const [reqRole, setReqRole] = useState('Real Estate Developer');
+  // Self-Serve Organization Sign Up
+  const [signupOrg, setSignupOrg] = useState('');
+  const [signupName, setSignupName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupType, setSignupType] = useState('Real Estate Developer');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -64,15 +65,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   };
 
-  const handleRequestAccess = (e: React.FormEvent) => {
+  const handleSignupOrg = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setSuccess(
-      `Workspace & dedicated demo access request received for ${reqOrg} (${reqEmail}). Our onboarding team will provision your isolated tenant or sandbox credentials.`
-    );
-    setReqOrg('');
-    setReqName('');
-    setReqEmail('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      const res = await signupOrganizationLive({
+        organizationName: signupOrg.trim(),
+        organizationType: signupType,
+        name: signupName.trim(),
+        email: signupEmail.trim(),
+        password: signupPassword,
+      });
+      onAuthenticated(res.user);
+    } catch (err: any) {
+      setError(err?.message || 'Could not create organization account.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -115,12 +126,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <h1 className="text-xl font-bold text-white tracking-tight">
               {mode === 'login'
                 ? 'Sign In to DealCycle'
-                : mode === 'accept_invite'
-                ? 'Accept Team Invitation'
-                : 'Request Workspace or Demo Access'}
+                : mode === 'signup'
+                ? 'Create Your DealCycle Account'
+                : 'Accept Team Invitation'}
             </h1>
             <p className="text-xs text-slate-400">
-              All project budgets, blueprints, permits, and capital stacks are strictly protected behind tenant-isolated authentication.
+              {mode === 'signup'
+                ? 'Provision your own isolated multi-tenant workspace in PostgreSQL 18 — then invite your team, architects, GCs, and lenders from Team Admin.'
+                : mode === 'accept_invite'
+                ? 'Your Team Admin generates a 7-day invite link inside Team Admin → + Invite Member. Paste your token below to join.'
+                : 'All project budgets, blueprints, permits, and capital stacks are strictly protected behind tenant-isolated authentication.'}
             </p>
           </div>
 
@@ -137,21 +152,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => { setMode('signup'); setError(''); }}
+              className={`py-2 rounded-lg font-semibold cursor-pointer transition-colors ${
+                mode === 'signup' ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Sign Up
+            </button>
+            <button
+              type="button"
               onClick={() => { setMode('accept_invite'); setError(''); }}
               className={`py-2 rounded-lg font-semibold cursor-pointer transition-colors ${
                 mode === 'accept_invite' ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'
               }`}
             >
               Accept Invite
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('request_access'); setError(''); }}
-              className={`py-2 rounded-lg font-semibold cursor-pointer transition-colors ${
-                mode === 'request_access' ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Request Demo
             </button>
           </div>
 
@@ -253,41 +268,41 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </form>
           )}
 
-          {mode === 'request_access' && (
-            <form onSubmit={handleRequestAccess} className="space-y-3.5 text-xs">
+          {mode === 'signup' && (
+            <form onSubmit={handleSignupOrg} className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Organization / Firm Name</label>
+                <label className="block text-slate-400 mb-1">Organization / Company Name</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Summit Affordable Housing LLC"
-                  value={reqOrg}
-                  onChange={(e) => setReqOrg(e.target.value)}
+                  placeholder="e.g., A Solution Group CDC"
+                  value={signupOrg}
+                  onChange={(e) => setSignupOrg(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-200"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-400 mb-1">Your Name</label>
+                  <label className="block text-slate-400 mb-1">Your Full Name</label>
                   <input
                     type="text"
                     required
                     placeholder="Full name"
-                    value={reqName}
-                    onChange={(e) => setReqName(e.target.value)}
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Role</label>
+                  <label className="block text-slate-400 mb-1">Organization Type</label>
                   <select
-                    value={reqRole}
-                    onChange={(e) => setReqRole(e.target.value)}
+                    value={signupType}
+                    onChange={(e) => setSignupType(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
                   >
                     <option>Real Estate Developer</option>
-                    <option>Lender / Syndicator</option>
                     <option>CDC / Nonprofit Partner</option>
+                    <option>Lender / Syndicator</option>
                     <option>General Contractor / Architect</option>
                   </select>
                 </div>
@@ -298,17 +313,30 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   type="email"
                   required
                   placeholder="name@company.com"
-                  value={reqEmail}
-                  onChange={(e) => setReqEmail(e.target.value)}
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Create Password (min 8 characters)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="Create a secure password"
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-200"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-2 cursor-pointer"
+                disabled={loading}
+                className="w-full py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Request Dedicated Demo / Tenant Access</span>
+                <span>{loading ? 'Provisioning Workspace...' : 'Create Organization & Sign In'}</span>
               </button>
             </form>
           )}

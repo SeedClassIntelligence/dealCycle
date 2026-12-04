@@ -86,6 +86,21 @@ export async function loginLive(email: string, password: string) {
   return res;
 }
 
+export async function signupOrganizationLive(payload: {
+  organizationName: string;
+  organizationType?: string;
+  name: string;
+  email: string;
+  password: string;
+}) {
+  const res = await apiFetch<{ token: string; user: DevosUser }>('/api/auth/signup-organization', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setAuthSession(res.token, res.user);
+  return res;
+}
+
 export async function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

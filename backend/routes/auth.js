@@ -10,6 +10,7 @@ const router = express.Router();
 const { signToken, protect } = require('../middleware/auth');
 const authRepo = require('../db/repositories/auth.repo');
 const securityRepo = require('../db/repositories/security.repo');
+const { query, transaction } = require('../db/pool');
 
 // ── POST /api/auth/login ───────────────────────
 router.post('/login', async (req, res) => {
@@ -50,11 +51,79 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// ── POST /api/auth/register ────────────────────
+// ── POST /api/auth/register (Legacy invite-only guard preserved for EF-2) ──
 router.post('/register', async (req, res) => {
   return res.status(403).json({
     error: 'Public registration is disabled; an authorized invitation is required',
   });
+});
+
+// ── POST /api/auth/signup-organization (Self-Serve New Isolated Tenant Signup) ──
+router.post('/signup-organization', async (req, res) => {
+  try {
+    const orgName = String(req.body?.organizationName || '').trim();
+    const fullName = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const orgType = String(req.body?.organizationType || 'Real Estate Developer').trim();
+
+    if (!orgName || !fullName || !email || password.length < 8) {
+      return res.status(400).json({
+        error: 'Organization name, full name, valid email, and password (min 8 characters) are required.',
+      });
+    }
+
+    const existing = await authRepo.findByEmail(email);
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists. Please sign in instead.' });
+    }
+
+    const hash = await bcrypt.hash(password, 12);
+    const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const orgId = `org_${suffix}`;
+    const userId = `u_${suffix}`;
+    const memId = `mem_${suffix}`;
+    const teamId = `tm_${suffix}`;
+
+    await transaction(async (client) => {
+      await client.query(
+        `INSERT INTO organizations (id, name, type, projects_count, users_count, plan)
+         VALUES ($1, $2, $3, 0, 1, 'Starter')`,
+        [orgId, orgName, orgType]
+      );
+      await client.query(
+        `INSERT INTO users (id, org_id, name, email, password_hash, role, active)
+         VALUES ($1, $2, $3, $4, $5, 'admin', true)`,
+        [userId, orgId, fullName, email, hash]
+      );
+      await client.query(
+        `INSERT INTO memberships (id, user_id, organization_id, role_id, status)
+         VALUES ($1, $2, $3, 'org_admin', 'active')`,
+        [memId, userId, orgId]
+      );
+      await client.query(
+        `INSERT INTO team_members (id, organization_id, name, role, projects, status)
+         VALUES ($1, $2, $3, 'Organization Admin', 'All Projects', 'Active')`,
+        [teamId, orgId, fullName]
+      );
+    });
+
+    const token = signToken({ id: userId, email, role: 'admin', orgId });
+    res.status(201).json({
+      token,
+      user: {
+        id: userId,
+        name: fullName,
+        email,
+        role: 'org_admin',
+        orgId,
+        organizationName: orgName,
+      },
+    });
+  } catch (err) {
+    console.error('Signup organization error:', err);
+    res.status(500).json({ error: 'Could not create organization account.' });
+  }
 });
 
 router.get('/context', protect, async (req, res, next) => {
