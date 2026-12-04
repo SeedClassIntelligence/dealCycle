@@ -13,6 +13,7 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
   const [team, setTeam] = useState<any[]>([]);
   const [invitations, setInvitations] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
+  const [inboundRequests, setInboundRequests] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
@@ -52,14 +53,38 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
   };
 
   const loadData = async () => {
-    const [tRes, iRes, pRes] = await Promise.all([
+    const [tRes, iRes, pRes, inbRes] = await Promise.all([
       devosApi.listTeam().catch(() => []),
       devosApi.listInvitations().catch(() => ({ invitations: [] })),
       devosApi.listProjects().catch(() => []),
+      page === 'super'
+        ? devosApi.listInboundRequests().catch(() => ({ requests: [] }))
+        : Promise.resolve({ requests: [] }),
     ]);
     setTeam(Array.isArray(tRes) ? tRes : []);
     setInvitations(iRes.invitations || []);
     setProjects(Array.isArray(pRes) ? pRes : []);
+    setInboundRequests(inbRes?.requests || []);
+  };
+
+  const handleInboundAction = async (
+    reqId: string,
+    action: { status?: 'NEW' | 'REVIEWED' | 'INVITED' | 'ARCHIVED'; generateInvite?: boolean }
+  ) => {
+    onError('');
+    try {
+      const res = await devosApi.updateInboundRequest(reqId, action);
+      await loadData();
+      if (action.generateInvite && res?.request?.invite_link) {
+        const fullUrl = `${window.location.origin}/${res.request.invite_link}`;
+        navigator.clipboard?.writeText(fullUrl).catch(() => {});
+        onStatus(`Approved & generated 7-day invite link for ${res.request.contact_email} (copied to clipboard).`);
+      } else {
+        onStatus(`Inbound request marked ${res?.request?.status || action.status}.`);
+      }
+    } catch (err: any) {
+      onError(err.message || 'Failed to update inbound request');
+    }
   };
 
   useEffect(() => {
@@ -291,6 +316,120 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
           <div className="text-3xl font-bold font-mono text-emerald-300">${(totalValue / 1e6).toFixed(1)}M</div>
           <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Portfolio Value</div>
         </div>
+      </div>
+
+      {/* Inbound Leads, Public Intake & Consulting Queue */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+          <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+            Inbound Public Intake, Demo &amp; Consulting Queue ({inboundRequests.filter((r) => r.status === 'NEW').length} New · {inboundRequests.length} Total)
+          </div>
+          <span className="text-[10px] font-mono text-slate-500">PostgreSQL Live Queue</span>
+        </div>
+
+        {inboundRequests.length === 0 ? (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-slate-400">
+            No public intake, demo, or workforce consulting requests yet. Submissions from the Front Page intake form or Workforce Consulting form appear here automatically for 1-click invite approval.
+          </div>
+        ) : (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800 bg-slate-950/60">
+                <tr>
+                  <th className="py-3 px-4">Type</th>
+                  <th className="py-3 px-4">Organization / Contact</th>
+                  <th className="py-3 px-4">Details</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {inboundRequests.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-950/40">
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">
+                        {r.request_type}
+                      </span>
+                      <div className="text-[10px] text-slate-500 mt-1 font-mono">
+                        {String(r.created_at || '').slice(0, 10)}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-white">{r.organization_name}</div>
+                      <div className="text-slate-400">
+                        {r.contact_name ? `${r.contact_name} · ` : ''}{r.contact_email}
+                      </div>
+                      {r.role_or_segment && (
+                        <div className="text-[10px] text-slate-500">{r.role_or_segment}</div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 max-w-xs">
+                      {r.property_address && (
+                        <div className="text-slate-300 font-medium truncate">{r.property_address}</div>
+                      )}
+                      {r.project_units && (
+                        <div className="text-[10px] text-emerald-400 font-mono">{r.project_units} units</div>
+                      )}
+                      {r.notes && (
+                        <div className="text-[11px] text-slate-400 line-clamp-2 mt-0.5">{r.notes}</div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase font-bold ${
+                          r.status === 'NEW'
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            : r.status === 'INVITED'
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                      {r.invite_link ? (
+                        <button
+                          onClick={() => {
+                            const fullUrl = `${window.location.origin}/${r.invite_link}`;
+                            navigator.clipboard?.writeText(fullUrl).catch(() => {});
+                            onStatus(`Copied invite link for ${r.contact_email}.`);
+                          }}
+                          className="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" /> Copy Invite
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleInboundAction(r.id, { generateInvite: true })}
+                          className="px-2.5 py-1 rounded bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[10px] cursor-pointer"
+                        >
+                          Approve &amp; Invite
+                        </button>
+                      )}
+                      {r.status === 'NEW' && (
+                        <button
+                          onClick={() => handleInboundAction(r.id, { status: 'REVIEWED' })}
+                          className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] cursor-pointer"
+                        >
+                          Reviewed
+                        </button>
+                      )}
+                      {r.status !== 'ARCHIVED' && (
+                        <button
+                          onClick={() => handleInboundAction(r.id, { status: 'ARCHIVED' })}
+                          className="px-2 py-1 rounded bg-slate-950 hover:bg-slate-800 text-slate-500 text-[10px] cursor-pointer"
+                        >
+                          Archive
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Organizations Table */}

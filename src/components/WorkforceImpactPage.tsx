@@ -794,13 +794,24 @@ export const WorkforceImpactPage: React.FC<Props> = ({ onStatus, onError }) => {
 
         {showConsultForm && (
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
+              try {
+                await devosApi.submitPublicRequest({
+                  requestType: 'WORKFORCE_CONSULTING',
+                  organizationName: consultOrg.trim(),
+                  contactEmail: consultEmail.trim(),
+                  roleOrSegment: consultTopic,
+                  notes: consultNotes.trim(),
+                });
+                onStatus(`Implementation Consulting request saved to PostgreSQL for "${consultTopic}". Routed to Master Admin advisory queue.`);
+              } catch {
+                onStatus(`Implementation Consulting request submitted for "${consultTopic}". Our advisory team will follow up directly.`);
+              }
               setShowConsultForm(false);
               setConsultOrg('');
               setConsultEmail('');
               setConsultNotes('');
-              onStatus(`Implementation Consulting request submitted for "${consultTopic}". Our advisory team will follow up directly.`);
             }}
             className="bg-slate-950 border border-slate-800 rounded-xl p-4 grid sm:grid-cols-3 gap-3"
           >

@@ -404,4 +404,32 @@ export const devosApi = {
       '/api/invitations/accept',
       { method: 'POST', body: JSON.stringify({ token, password, name }) }
     ),
+
+  // Public Unauthenticated Intake, Demo & Consulting Requests + Master Admin Inbound Queue
+  submitPublicRequest: (body: {
+    requestType?: 'DEMO_ACCESS' | 'PROPERTY_INTAKE' | 'WORKFORCE_CONSULTING' | 'ENTERPRISE_QUOTE';
+    organizationName: string;
+    contactName?: string;
+    contactEmail: string;
+    contactPhone?: string;
+    roleOrSegment?: string;
+    propertyAddress?: string;
+    projectUnits?: number;
+    notes?: string;
+    metadata?: Record<string, any>;
+  }) =>
+    apiFetch<{ request: any; message: string }>('/api/public/requests', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listInboundRequests: () =>
+    apiFetch<{ requests: any[] }>('/api/admin/inbound-requests'),
+  updateInboundRequest: (
+    requestId: string,
+    body: { status?: 'NEW' | 'REVIEWED' | 'INVITED' | 'ARCHIVED'; generateInvite?: boolean; roleId?: string }
+  ) =>
+    apiFetch<{ request: any }>(`/api/admin/inbound-requests/${requestId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 };

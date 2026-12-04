@@ -97,6 +97,7 @@ if (fs.existsSync(publicDir)) {
 const { protect, resolveOrganizationContext, adminOnly } = require('./middleware/auth');
 
 app.use('/api/auth',      require('./routes/auth'));
+app.use('/api/public',    require('./routes/public'));
 app.use('/api/invitations', require('./routes/invitations'));
 app.use('/api/projects',  protect, resolveOrganizationContext, require('./routes/projects'));
 app.use('/api/tasks',     protect, resolveOrganizationContext, require('./routes/tasks'));

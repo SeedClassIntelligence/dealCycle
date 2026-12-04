@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
+import { devosApi } from '../utils/devosApi';
 
 interface PublicIntakePortalProps {
   onSubmitOpportunity: (submissionData: any) => void;
@@ -93,6 +94,26 @@ export const PublicIntakePortal: React.FC<PublicIntakePortalProps> = ({
     };
 
     onSubmitOpportunity(newSubmission);
+    devosApi
+      .submitPublicRequest({
+        requestType: 'PROPERTY_INTAKE',
+        organizationName: newSubmission.organizationName,
+        contactName: contactName.trim(),
+        contactEmail: contactEmail.trim(),
+        contactPhone: contactPhone.trim() || undefined,
+        roleOrSegment: sourceType,
+        propertyAddress: `${newSubmission.address}, ${newSubmission.city}, ${newSubmission.state}`,
+        projectUnits: newSubmission.estimatedUnits,
+        notes: `${housingConcept} · ${acquisitionStructure} · ${notes || 'Public property intake submission'}`.trim(),
+        metadata: {
+          propertyName: newSubmission.name,
+          apn: newSubmission.apn,
+          acreage: newSubmission.acreage,
+          askingPrice: newSubmission.askingPrice,
+          zoning: newSubmission.zoning,
+        },
+      })
+      .catch(() => {});
     setSubmitted(true);
     setAttachedFiles([]);
   };
