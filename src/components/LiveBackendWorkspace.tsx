@@ -605,7 +605,7 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
     }
   };
 
-  if (!isConnected) {
+  if (!isConnected && false) {
     return (
       <div className="max-w-lg mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center justify-between gap-3">

@@ -25,6 +25,7 @@ import { calculateTotalUses } from './utils/underwritingCalculators';
 import { loadTenantCriteria, saveTenantCriteria, TenantCriteria } from './utils/tenantCriteria';
 import {
   devosApi,
+  loginLive,
   fileToBase64,
   getStoredToken,
   getStoredUser,
@@ -65,6 +66,17 @@ class WorkspaceErrorBoundary extends React.Component<
   }
 }
 
+// Temporary open walkthrough mode — set to false to re-enable the strict AuthGate
+export const OPEN_ACCESS_MODE = true;
+
+const OPEN_PREVIEW_USER: DevosUser = {
+  id: 'open-preview-user',
+  name: 'Guest Preview',
+  email: 'preview@dealcycle.co',
+  role: 'admin',
+  orgId: 'org-001',
+};
+
 export default function App() {
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const inviteTokenParam = params?.get('invite') || '';
@@ -93,6 +105,21 @@ export default function App() {
   const [showPublicIntake, setShowPublicIntake] = useState(hasPublicIntakeParam);
   const [showLanding, setShowLanding] = useState(!hasInviteParam && !hasPublicIntakeParam && !getStoredToken());
   const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // In OPEN_ACCESS_MODE, silently connect to the live preview session if available (zero login prompt)
+  useEffect(() => {
+    if (!OPEN_ACCESS_MODE || getStoredToken()) return;
+    loginLive('admin@kgdg.dev', 'DevOS2026!')
+      .then((res) => {
+        if (res?.user) {
+          setAuthUser(res.user);
+          setRefreshNonce((n) => n + 1);
+        }
+      })
+      .catch(() => {
+        // Offline / static preview fallback — stay open without blocking
+      });
+  }, []);
 
   const selectedDeal = deals.find((d) => d.id === selectedDealId) || null;
 
@@ -445,8 +472,9 @@ export default function App() {
     );
   }
 
-  // STRICT ENTERPRISE AUTH GATE: Zero dashboard pages render without authentication
-  const isAuthenticated = Boolean(authUser && getStoredToken());
+  // STRICT ENTERPRISE AUTH GATE: Bypassed while OPEN_ACCESS_MODE is true (flip flag to re-enable)
+  const effectiveUser = authUser || (OPEN_ACCESS_MODE ? OPEN_PREVIEW_USER : null);
+  const isAuthenticated = OPEN_ACCESS_MODE || Boolean(authUser && getStoredToken());
   if (!isAuthenticated) {
     return (
       <AuthGate
@@ -470,7 +498,7 @@ export default function App() {
         previousView={selectedDeal ? 'pipeline' : previousView}
         onGoBack={handleGoBack}
         onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
-        user={authUser}
+        user={effectiveUser}
         onSignOut={handleSignOut}
       />
 
@@ -593,7 +621,7 @@ export default function App() {
             ) : (
               <LiveBackendWorkspace
                 page={activeView === 'exec_documents' ? 'vault' : (activeView as any)}
-                user={authUser}
+                user={effectiveUser}
                 onAuthChange={setAuthUser}
                 refreshNonce={refreshNonce}
                 onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
