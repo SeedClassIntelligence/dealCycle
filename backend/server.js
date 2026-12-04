@@ -30,22 +30,33 @@ app.use(helmet({
 }));
 
 // ── CORS — whitelist only ──────────────────────
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:8080,http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8080')
+const defaultOrigins = [
+  'http://localhost:8080',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:8080',
+  'https://dealcycle.co',
+  'https://www.dealcycle.co',
+  'https://dealcycle.pages.dev',
+];
+const envOrigins = (process.env.FRONTEND_URL || '')
   .split(',')
   .map(o => o.trim())
   .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+    const isPagesPreview = Boolean(origin && /^https:\/\/[a-z0-9-]+\.dealcycle\.pages\.dev$/i.test(origin));
+    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*') || isPagesPreview) {
       return cb(null, true);
     }
     const err = new Error(`CORS blocked: ${origin}`);
     err.status = 403;
     cb(err);
   },
-  methods: ['GET','POST','PUT','PATCH','DELETE'],
-  allowedHeaders: ['Content-Type','Authorization'],
+  methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
+  allowedHeaders: ['Content-Type','Authorization','X-Correlation-Id'],
   credentials: true,
 }));
 
