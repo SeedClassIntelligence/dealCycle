@@ -22,6 +22,7 @@ import { ExecutionPage } from './ExecutionPage';
 import { AdminPage } from './AdminPage';
 import { WorkforceImpactPage } from './WorkforceImpactPage';
 import { LenderSyndicatorDesk } from './LenderSyndicatorDesk';
+import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
 import { ActiveView } from './Navigation';
 import { InfoTooltip } from './InfoTooltip';
 import {
@@ -68,6 +69,7 @@ export type LivePageKey =
   | 'exec_alerts'
   | 'exec_workforce'
   | 'lender_desk'
+  | 'automations'
   | 'admin_team'
   | 'admin_super';
 
@@ -922,6 +924,14 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
             Pre-Dev Agreements &amp; 30-Party Obligations ({portfolioObligations.length})
           </button>
         </div>
+      )}
+
+      {/* DEDICATED AUTOMATIONS, VENDOR INVOICES & STARTER TEMPLATES HUB */}
+      {page === 'automations' && (
+        <AutomationsTemplatesPage
+          onStatus={(msg) => setStatusMsg(msg)}
+          onError={(msg) => setErrorMsg(msg)}
+        />
       )}
 
       {/* DEDICATED LENDER, SYNDICATOR & CPA REVIEW DESK */}

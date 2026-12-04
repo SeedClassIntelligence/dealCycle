@@ -276,6 +276,25 @@ export const devosApi = {
   addWorkforceSupportRecord: (projectId: string, body: any) =>
     apiFetch<any>(`/api/workforce/projects/${projectId}/support`, { method: 'POST', body: JSON.stringify(body) }),
 
+  // Role-Based Automations, Templates & In-Platform Vendor Invoice Circulation
+  listAutomationTemplates: () => apiFetch<{ templates: any[] }>('/api/automations/templates'),
+  toggleAutomationTemplate: (key: string, enabled: boolean, webhookUrl?: string) =>
+    apiFetch<{ automation: any }>(`/api/automations/templates/${key}`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled, webhookUrl }),
+    }),
+  listInvoices: (projectId?: string) =>
+    apiFetch<{ invoices: any[] }>(
+      projectId ? `/api/automations/invoices?projectId=${encodeURIComponent(projectId)}` : '/api/automations/invoices'
+    ),
+  submitInvoice: (body: any) =>
+    apiFetch<{ invoice: any }>('/api/automations/invoices', { method: 'POST', body: JSON.stringify(body) }),
+  updateInvoiceStatus: (invoiceId: string, status: string) =>
+    apiFetch<{ invoice: any }>(`/api/automations/invoices/${invoiceId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
   // Construction Finance, Live ACR, Change Orders & Lender Draws (DEVOS-CF-1)
   getProjectACR: (projectId: string) =>
     apiFetch<{ project: any; summary: any; lines: any[]; changeOrders: any[] }>(`/api/finance/projects/${projectId}/acr`),

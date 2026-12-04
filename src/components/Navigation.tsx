@@ -24,6 +24,7 @@ import {
   GitBranch,
   HardHat,
   Scale,
+  Zap,
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
@@ -45,6 +46,7 @@ export type ActiveView =
   | 'exec_alerts'
   | 'exec_workforce'
   | 'lender_desk'
+  | 'automations'
   | 'admin_team'
   | 'admin_super';
 
@@ -139,6 +141,11 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     badge: 'Capital Side',
     help: 'Dedicated institutional review workspace for Construction Banks, LIHTC Syndicators, and Cost-Cert CPAs: Loan-in-Balance testing, Equity-First vs. Pari Passu draw waterfalls, 4-point compliance gates, Inspector % variance, LIHTC Eligible Basis, and Draw Approve/Holdback/Return.',
   },
+  automations: {
+    label: 'Automations, Invoices & Templates',
+    badge: 'Role Toolbox',
+    help: 'Dedicated hub for 1-click role-based workflow automations (plus n8n/webhook bridge), in-platform vendor invoice circulation with duplicate-bill protection, QuickBooks/Yardi CSV export, and ready-to-use development templates.',
+  },
   admin_team: {
     label: 'Team Admin (Organization)',
     badge: 'Tenant Admin',
@@ -223,6 +230,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       help: 'Distinct institutional review desk for construction lenders, tax credit syndicators, and CPA cost-certification reviewers.',
       items: [
         { id: 'lender_desk', label: 'Lender & Syndicator Desk', icon: Scale, accent: 'text-sky-400' },
+        { id: 'automations', label: 'Automations & Invoices', icon: Zap, accent: 'text-emerald-400' },
       ],
     },
     {
