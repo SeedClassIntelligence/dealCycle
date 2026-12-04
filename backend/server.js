@@ -48,7 +48,8 @@ const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 app.use(cors({
   origin: (origin, cb) => {
     const isPagesPreview = Boolean(origin && /^https:\/\/[a-z0-9-]+\.dealcycle\.pages\.dev$/i.test(origin));
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*') || isPagesPreview) {
+    const isTryCloudflare = Boolean(origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin));
+    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*') || isPagesPreview || isTryCloudflare) {
       return cb(null, true);
     }
     const err = new Error(`CORS blocked: ${origin}`);
