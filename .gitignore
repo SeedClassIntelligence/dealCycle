@@ -1,26 +1,13 @@
-# ── NEVER COMMIT THESE ────────────────────────
-.env
-.env.local
-.env.production
-.env.*
-
-# Logs
-logs/
-*.log
-
-# Dependencies
 node_modules/
-
-# OS files
+backend/node_modules/
+backend/.pgdata*
+backend/logs/
+backend/storage/
+build/
+dist/
+coverage/
 .DS_Store
-Thumbs.db
-
-# Embedded PostgreSQL data cluster & test data
-*.pgdata*
-.pgdata*
-**/.pgdata*/**
-**/*.pgdata*/**
-
-# Archives & Scratch
-*.zip
-scratch/
+*.log
+.env*
+!.env.example
+!backend/.env.example
