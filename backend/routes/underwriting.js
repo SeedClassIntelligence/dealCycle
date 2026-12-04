@@ -88,4 +88,122 @@ router.post('/:id/submit', requirePermission('underwriting:submit'), async (req,
   }
 });
 
+// Cycle Vision: Schematic / Site Plan -> Photorealistic Architectural Rendering
+router.post('/generate-rendering', async (req, res, next) => {
+  try {
+    const {
+      schematicDataUrl,
+      cameraView = 'Site Aerial',
+      exteriorStyle = 'Desert Modern Brick & Tan Stucco',
+      units = 204,
+      stories = 3,
+      location = 'Las Vegas, NV',
+      customNotes = '',
+    } = req.body || {};
+
+    const viewDescriptions = {
+      'Site Aerial': 'high-angle architectural drone aerial photography matching the exact building footprints, courtyards, parking layout, and road frontage shown in the schematic',
+      'Courtyard Daytime': 'eye-level sunny daytime architectural photography of the central landscaped courtyard plaza with curved seating, shade trees, drought-tolerant planting, and surrounding residential facades',
+      'Courtyard Dusk': 'golden-hour twilight architectural photography of the central courtyard with warm illuminated stair towers, glowing apartment windows, and pedestrian bollard lighting',
+      'Street Frontage': 'street-level architectural photography looking along the primary avenue frontage showing landscaped setbacks, sidewalks, and building massing',
+      'Leasing Clubhouse': 'eye-level architectural photography of the single-story leasing office and clubhouse glazed entry bay under a projecting metal-fascia canopy',
+      'Playground': 'eye-level architectural photography of the community playground with shade sails adjacent to the clubhouse and residential buildings',
+      'Building Elevation': 'crisp three-quarter architectural elevation perspective showing parapet rooflines, open breezeway stairs, balconies, and facade material transitions',
+    };
+
+    const viewDesc = viewDescriptions[cameraView] || viewDescriptions['Site Aerial'];
+    const prompt = [
+      `Photorealistic architectural rendering (${cameraView}): ${viewDesc}.`,
+      `Project: ${units}-unit, ${stories}-story multifamily residential development in ${location}.`,
+      `Exterior architectural palette: ${exteriorStyle}.`,
+      schematicDataUrl
+        ? 'Strictly preserve the building placement, massing, proportions, courtyard geometry, and circulation layout from the provided schematic reference image.'
+        : 'Clean, realistic modern affordable/workforce multifamily community massing.',
+      customNotes ? `Additional design directives: ${String(customNotes).trim()}.` : '',
+      'Shot on tilt-shift architectural lens, natural lighting, crisp realism, zero text overlays, zero watermarks.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
+    const openaiKey = process.env.OPENAI_API_KEY || '';
+
+    // 1. Google Gemini Image Generation (supports schematic inline_data reference)
+    if (geminiKey) {
+      const parts = [{ text: prompt }];
+      if (schematicDataUrl && String(schematicDataUrl).startsWith('data:image/')) {
+        const match = String(schematicDataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (match) {
+          parts.unshift({ inline_data: { mime_type: match[1], data: match[2] } });
+        }
+      }
+      const gResp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+          }),
+        }
+      );
+      if (gResp.ok) {
+        const gData = await gResp.json();
+        const candParts = gData?.candidates?.[0]?.content?.parts || [];
+        const imgPart = candParts.find((p) => p.inlineData?.data || p.inline_data?.data);
+        const inline = imgPart?.inlineData || imgPart?.inline_data;
+        if (inline?.data) {
+          return res.json({
+            configured: true,
+            provider: 'gemini',
+            imageDataUrl: `data:${inline.mimeType || inline.mime_type || 'image/png'};base64,${inline.data}`,
+            prompt,
+          });
+        }
+      }
+    }
+
+    // 2. OpenAI gpt-image-1 fallback
+    if (openaiKey) {
+      const oResp = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openaiKey}`,
+        },
+        body: JSON.stringify({
+          model: 'gpt-image-1',
+          prompt,
+          size: '1536x1024',
+        }),
+      });
+      if (oResp.ok) {
+        const oData = await oResp.json();
+        const b64 = oData?.data?.[0]?.b64_json;
+        if (b64) {
+          return res.json({
+            configured: true,
+            provider: 'openai',
+            imageDataUrl: `data:image/png;base64,${b64}`,
+            prompt,
+          });
+        }
+      }
+    }
+
+    // 3. No operator image-gen key configured yet — return engineered prompt cleanly
+    res.json({
+      configured: false,
+      provider: null,
+      imageDataUrl: null,
+      prompt,
+      providerHint:
+        'Live image generation is ready — add GEMINI_API_KEY or OPENAI_API_KEY to backend/.env (managed centrally by Master Admin) to render directly in-app. Until then, copy the engineered architectural prompt below.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

@@ -9,8 +9,12 @@ import {
   X,
   CheckCircle2,
   AlertTriangle,
+  Sparkles,
+  Copy,
+  Download,
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
+import { devosApi } from '../utils/devosApi';
 
 export interface FeasibilityInputs {
   n1: number;
@@ -266,6 +270,53 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
   const [visuals, setVisuals] = useState<VisualAsset[]>([]);
   const [visualCategory, setVisualCategory] = useState<VisualAsset['category']>('Site Plan');
   const [lightbox, setLightbox] = useState<VisualAsset | null>(null);
+
+  // Cycle Vision: Schematic -> AI Rendering state
+  const [renderCamera, setRenderCamera] = useState('Site Aerial');
+  const [renderStyle, setRenderStyle] = useState('Desert Modern Brick-Red, Charcoal & Tan Stucco');
+  const [renderNotes, setRenderNotes] = useState('');
+  const [selectedSchematicId, setSelectedSchematicId] = useState('');
+  const [renderingBusy, setRenderingBusy] = useState(false);
+  const [lastPromptResult, setLastPromptResult] = useState<{ prompt: string; hint?: string } | null>(null);
+
+  const handleGenerateRendering = async () => {
+    setRenderingBusy(true);
+    setLastPromptResult(null);
+    try {
+      const refAsset =
+        visuals.find((v) => v.id === selectedSchematicId) ||
+        visuals.find((v) => v.category === 'Site Plan' || v.category === 'Elevation') ||
+        null;
+      const res = await devosApi.generateFeasibilityRendering({
+        schematicDataUrl: refAsset?.dataUrl,
+        cameraView: renderCamera,
+        exteriorStyle: renderStyle,
+        units: totalUnits,
+        stories: 3,
+        location: parcelResult?.matchedAddress || 'Las Vegas, NV',
+        customNotes: renderNotes,
+      });
+      if (res.configured && res.imageDataUrl) {
+        setVisuals((prev) => [
+          {
+            id: `ai_${Date.now()}`,
+            title: `${renderCamera} (Cycle Vision · ${res.provider?.toUpperCase()})`,
+            category: 'Rendering',
+            dataUrl: res.imageDataUrl!,
+          },
+          ...prev,
+        ]);
+        onStatus(`Photorealistic "${renderCamera}" rendering generated from schematic via ${res.provider?.toUpperCase()}!`);
+      } else {
+        setLastPromptResult({ prompt: res.prompt, hint: res.providerHint });
+        onStatus('Architectural rendering prompt engineered — add GEMINI_API_KEY or OPENAI_API_KEY in backend/.env for 1-click live image output.');
+      }
+    } catch (err: any) {
+      onStatus(err?.message || 'Could not reach rendering endpoint');
+    } finally {
+      setRenderingBusy(false);
+    }
+  };
 
   // Sync live GIS parcel check into Incentives list automatically
   const syncedIncentives = useMemo(() => {
@@ -960,6 +1011,108 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
             </div>
           </div>
 
+          {/* Cycle Vision: Schematic -> AI Photorealistic Rendering Studio */}
+          <div className="bg-slate-950 border border-emerald-500/35 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5 text-emerald-300 font-mono text-[10px] uppercase">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Cycle Vision · Schematic → Photorealistic Rendering Studio
+                </div>
+                <div className="font-bold text-white text-sm mt-0.5">
+                  Convert Your 2D Site Plan or Elevation Into Presentation Renderings
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={renderingBusy}
+                onClick={handleGenerateRendering}
+                className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {renderingBusy ? 'Rendering Schematic…' : 'Generate AI Rendering'}
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-4 gap-2.5">
+              <div>
+                <label className="block text-slate-400 mb-1">Reference Schematic</label>
+                <select
+                  value={selectedSchematicId}
+                  onChange={(e) => setSelectedSchematicId(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                >
+                  <option value="">Auto-pick uploaded Site Plan</option>
+                  {visuals.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.category}: {v.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Camera Angle</label>
+                <select
+                  value={renderCamera}
+                  onChange={(e) => setRenderCamera(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                >
+                  <option>Site Aerial</option>
+                  <option>Courtyard Daytime</option>
+                  <option>Courtyard Dusk</option>
+                  <option>Street Frontage</option>
+                  <option>Leasing Clubhouse</option>
+                  <option>Playground</option>
+                  <option>Building Elevation</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Exterior Palette</label>
+                <select
+                  value={renderStyle}
+                  onChange={(e) => setRenderStyle(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                >
+                  <option>Desert Modern Brick-Red, Charcoal &amp; Tan Stucco</option>
+                  <option>Contemporary Urban Podium (Glass &amp; Warm Fiber Cement)</option>
+                  <option>Garden Craftsman (Warm Timber, Stone &amp; Soft White)</option>
+                  <option>Modern Workforce Multifamily (Terracotta &amp; Slate)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Design Notes (Optional)</label>
+                <input
+                  value={renderNotes}
+                  onChange={(e) => setRenderNotes(e.target.value)}
+                  placeholder="e.g., shade sails, twilight bollards..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                />
+              </div>
+            </div>
+
+            {lastPromptResult && (
+              <div className="bg-slate-900 border border-amber-500/30 rounded-lg p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-amber-300 font-semibold text-[11px]">
+                    Operator Image Key Not Set Yet — Engineered Prompt Ready
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(lastPromptResult.prompt).catch(() => {});
+                      onStatus('Copied architectural rendering prompt to clipboard.');
+                    }}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold inline-flex items-center gap-1 cursor-pointer text-[10px]"
+                  >
+                    <Copy className="w-3 h-3" /> Copy Prompt
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-300 font-mono leading-relaxed">{lastPromptResult.prompt}</p>
+                {lastPromptResult.hint && <p className="text-[10px] text-slate-500">{lastPromptResult.hint}</p>}
+              </div>
+            )}
+          </div>
+
           {/* Visual Package Gallery (Site Plans, Elevations, Renderings) */}
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -999,13 +1152,23 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
                         <span className="text-[10px] font-mono text-emerald-400 uppercase">{v.category}</span>
                         <div className="font-semibold text-white truncate">{v.title}</div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setVisuals((prev) => prev.filter((x) => x.id !== v.id))}
-                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={v.dataUrl}
+                          download={`${v.title.replace(/[^a-z0-9-_]+/gi, '_')}.png`}
+                          className="text-slate-400 hover:text-emerald-300"
+                          title="Download image"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setVisuals((prev) => prev.filter((x) => x.id !== v.id))}
+                          className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

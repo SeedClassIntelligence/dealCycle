@@ -177,6 +177,25 @@ export const devosApi = {
       method: 'POST',
       body: JSON.stringify({ inputs }),
     }),
+  generateFeasibilityRendering: (body: {
+    schematicDataUrl?: string;
+    cameraView: string;
+    exteriorStyle: string;
+    units: number;
+    stories?: number;
+    location?: string;
+    customNotes?: string;
+  }) =>
+    apiFetch<{
+      configured: boolean;
+      provider: string | null;
+      imageDataUrl: string | null;
+      prompt: string;
+      providerHint?: string;
+    }>('/api/underwriting/generate-rendering', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   saveUnderwritingModel: (oppId: string, body: any) =>
     apiFetch<{ model: any; sources: any[] }>(`/api/opportunities/${oppId}/underwriting`, {
       method: 'POST',
