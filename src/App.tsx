@@ -21,6 +21,7 @@ import { LiveBackendWorkspace } from './components/LiveBackendWorkspace';
 import { DealCycleFunnel } from './components/DealCycleFunnel';
 import { CycleAgentDrawer } from './components/CycleAgentDrawer';
 import { AuthGate } from './components/AuthGate';
+import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { calculateTotalUses } from './utils/underwritingCalculators';
 import { loadTenantCriteria, saveTenantCriteria, TenantCriteria } from './utils/tenantCriteria';
 import {
@@ -68,6 +69,8 @@ class WorkspaceErrorBoundary extends React.Component<
 
 // Temporary open walkthrough mode — set to false to re-enable the strict AuthGate
 export const OPEN_ACCESS_MODE = true;
+// Private Partner Passcode Gate — requires passcode from Darnell (dealcycle702@gmail.com) before viewing site
+export const REQUIRE_ACCESS_PASSCODE = true;
 
 const OPEN_PREVIEW_USER: DevosUser = {
   id: 'open-preview-user',
@@ -98,6 +101,14 @@ export default function App() {
     });
   };
 
+  const [passcodeUnlocked, setPasscodeUnlocked] = useState<boolean>(() => {
+    if (!REQUIRE_ACCESS_PASSCODE) return true;
+    try {
+      return sessionStorage.getItem(PASSCODE_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [authUser, setAuthUser] = useState<DevosUser | null>(() => getStoredUser());
   const [activeView, setActiveViewState] = useState<ActiveView>(hasInviteParam ? 'feasibility' : 'funnel');
   const [viewHistory, setViewHistory] = useState<ActiveView[]>([]);
@@ -162,6 +173,12 @@ export default function App() {
 
   const handleSignOut = () => {
     clearAuthSession();
+    try {
+      sessionStorage.removeItem(PASSCODE_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    setPasscodeUnlocked(!REQUIRE_ACCESS_PASSCODE);
     setAuthUser(null);
     setShowLanding(true);
   };
@@ -411,6 +428,11 @@ export default function App() {
       console.warn('[DealCycle] Public intake sync skipped:', err);
     }
   };
+
+  // PRIVATE PARTNER PASSCODE GATE: Blocks entire site until passcode is entered
+  if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {
+    return <PrivateAccessGate onUnlocked={() => setPasscodeUnlocked(true)} />;
+  }
 
   // PUBLIC FRONT-DOOR VIEW 1: External Property Submission Portal (outside private dashboard)
   if (showPublicIntake) {

@@ -425,6 +425,11 @@ export const devosApi = {
     ),
 
   // Public Unauthenticated Intake, Demo & Consulting Requests + Master Admin Inbound Queue
+  verifyAccessPasscode: (passcode: string) =>
+    apiFetch<{ valid: boolean; unlockedAt?: string }>('/api/public/verify-passcode', {
+      method: 'POST',
+      body: JSON.stringify({ passcode }),
+    }),
   submitPublicRequest: (body: {
     requestType?: 'DEMO_ACCESS' | 'PROPERTY_INTAKE' | 'WORKFORCE_CONSULTING' | 'ENTERPRISE_QUOTE';
     organizationName: string;
