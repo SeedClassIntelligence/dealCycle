@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Building2, Lock, Mail, Eye, EyeOff, ShieldCheck, Send, CheckCircle2 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 
-// SHA-256 digest of the default private preview passcode (normalized uppercase).
+// SHA-256 digest of the default private preview passcode (normalized uppercase, hyphens/spaces ignored).
 // Server-side SITE_ACCESS_PASSCODE in backend/.env takes precedence whenever API is reachable.
-const FALLBACK_PASSCODE_SHA256 = '45dab8945d2c815a3d2b3b55b38404ebdf4bb52958cd2f88a5f39b1a28d402ab';
+const FALLBACK_PASSCODE_SHA256 = '760fdf4ebab919c4b3c44c41436d43f10294caaa36cb2d4c46c229411b4c28a7';
 export const PASSCODE_SESSION_KEY = 'dealcycle_private_passcode_unlocked';
 
 async function sha256Hex(input: string): Promise<string> {
@@ -56,7 +56,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
         setError(err.message || 'Invalid passcode. Contact Darnell at dealcycle702@gmail.com to request access.');
       } else {
         try {
-          const hex = await sha256Hex(cleaned);
+          const hex = await sha256Hex(cleaned.replace(/[\s-]+/g, ''));
           if (hex === FALLBACK_PASSCODE_SHA256) {
             sessionStorage.setItem(PASSCODE_SESSION_KEY, '1');
             onUnlocked();

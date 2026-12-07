@@ -11,8 +11,9 @@ const ALLOWED_TYPES = ['DEMO_ACCESS', 'PROPERTY_INTAKE', 'WORKFORCE_CONSULTING',
 
 // Private Partner Preview Passcode Verification
 router.post('/verify-passcode', (req, res) => {
-  const submitted = String(req.body?.passcode || '').trim().toUpperCase();
-  const expected = String(process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-702').trim().toUpperCase();
+  const normalize = (s) => String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '');
+  const submitted = normalize(req.body?.passcode);
+  const expected = normalize(process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-702');
   if (!submitted) {
     return res.status(400).json({ valid: false, error: 'Please enter an access passcode.' });
   }
