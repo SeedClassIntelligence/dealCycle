@@ -8,6 +8,7 @@ interface CycleMessage {
   role: 'cycle' | 'user';
   text: string;
   action?: { label: string; view: ActiveView };
+  routing?: { lane: string; model: string; zdr: boolean; steppedDown?: boolean; live?: boolean };
 }
 
 interface Props {
@@ -20,14 +21,37 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [modelOverride, setModelOverride] = useState('auto');
+  const [curatedModels, setCuratedModels] = useState<Array<{ id: string; label: string }>>([
+    { id: 'auto', label: 'Auto · Best model per task (ZDR)' },
+    { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon (1M ctx)' },
+    { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (1M ctx)' },
+    { id: 'openai/gpt-5.3-codex', label: 'OpenAI GPT-5.3 Codex (400K ctx)' },
+    { id: 'openai/gpt-5.6-luna', label: 'OpenAI GPT-5.6 Luna (1M ctx)' },
+    { id: 'z-ai/glm-5.3-flash', label: 'GLM-5.3 Flash (MIT, 1M ctx)' },
+  ]);
+  const [openRouterLive, setOpenRouterLive] = useState(false);
   const [messages, setMessages] = useState<CycleMessage[]>([
     {
       id: 'welcome',
       role: 'cycle',
-      text: 'Hi — I’m Cycle, your built-in DealCycle AI agent. I monitor your live projects, blocked SOW tasks, missing contracts, permit corrections, and ACR budgets automatically. What would you like to check?',
+      text: 'Hi — I’m Cycle, your built-in DealCycle AI agent (OpenRouter ZDR 4-Lane Auto-Router). I monitor your live projects, blocked SOW tasks, missing contracts, permit corrections, and ACR budgets automatically. What would you like to check?',
     },
   ]);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || !getStoredToken()) return;
+    devosApi
+      .getCycleModels()
+      .then((res) => {
+        if (Array.isArray(res?.curatedModels) && res.curatedModels.length > 0) {
+          setCuratedModels(res.curatedModels);
+        }
+        setOpenRouterLive(Boolean(res?.configured));
+      })
+      .catch(() => {});
+  }, [open]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -155,10 +179,37 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: clean }]);
     setBusy(true);
     try {
-      const reply = await answerFromLiveState(clean);
+      const localReply = await answerFromLiveState(clean);
+      let finalText = localReply.text;
+      let routingMeta: CycleMessage['routing'] | undefined;
+
+      if (getStoredToken()) {
+        try {
+          const llm = await devosApi.chatWithCycle({
+            prompt: clean,
+            modelOverride,
+            contextSnapshot: localReply.text,
+          });
+          if (llm?.routing) {
+            routingMeta = {
+              lane: llm.routing.lane,
+              model: llm.routing.model,
+              zdr: llm.routing.zdr,
+              steppedDown: llm.routing.steppedDown,
+              live: llm.live,
+            };
+          }
+          if (llm?.live && llm?.reply) {
+            finalText = llm.reply;
+          }
+        } catch {
+          // Graceful fallback to deterministic PostgreSQL workspace answer
+        }
+      }
+
       setMessages((prev) => [
         ...prev,
-        { id: `c-${Date.now()}`, role: 'cycle', text: reply.text, action: reply.action },
+        { id: `c-${Date.now()}`, role: 'cycle', text: finalText, action: localReply.action, routing: routingMeta },
       ]);
     } catch {
       setMessages((prev) => [
@@ -215,6 +266,25 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
             </button>
           </div>
 
+          {/* ZDR Model Selector Bar */}
+          <div className="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center gap-2">
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[9px] uppercase shrink-0">
+              {openRouterLive ? 'ZDR Live' : 'ZDR Ready'}
+            </span>
+            <select
+              value={modelOverride}
+              onChange={(e) => setModelOverride(e.target.value)}
+              className="flex-1 bg-slate-900 border border-slate-800 rounded-md px-2 py-1 text-[10px] text-slate-200 font-mono cursor-pointer truncate"
+              title="OpenRouter ZDR 4-Lane Auto-Router"
+            >
+              {curatedModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Quick Prompt Chips */}
           <div className="px-3 py-2 bg-slate-950/60 border-b border-slate-800/80 flex flex-wrap gap-1.5">
             {[
@@ -246,6 +316,14 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
                 >
                   {m.text}
                 </div>
+                {m.routing && (
+                  <div className="mt-1 text-[9px] font-mono text-slate-500 flex items-center gap-1.5">
+                    <span className="text-emerald-400/90">
+                      {m.routing.zdr ? 'ZDR' : 'STD'} · {m.routing.lane} → {m.routing.model}
+                    </span>
+                    {m.routing.steppedDown && <span className="text-amber-400">(stepped-down)</span>}
+                  </div>
+                )}
                 {m.action && (
                   <button
                     onClick={() => {

@@ -424,6 +424,47 @@ export const devosApi = {
       { method: 'POST', body: JSON.stringify({ token, password, name }) }
     ),
 
+  // Cycle AI (Portable OpenRouter ZDR 4-Lane Multi-Model Auto-Router)
+  getCycleModels: () =>
+    apiFetch<{
+      configured: boolean;
+      zdr: boolean;
+      lanes: Record<string, any>;
+      curatedModels: Array<{ id: string; label: string; vision: boolean; inPer1M: number; outPer1M: number }>;
+      tierLimits: Record<string, any>;
+      dailyUsage: { total_turns: number; premium_turns: number; estimated_cost_usd: number };
+    }>('/api/cycle/models'),
+  chatWithCycle: (body: {
+    prompt: string;
+    modelOverride?: string;
+    hasImages?: boolean;
+    attachedChars?: number;
+    sourceCount?: number;
+    activeSkill?: string;
+    contextSnapshot?: string;
+    byokKey?: string;
+    planTier?: string;
+  }) =>
+    apiFetch<{
+      live: boolean;
+      reply: string | null;
+      routing: {
+        lane: string;
+        model: string;
+        fallbackModels: string[];
+        zdr: boolean;
+        steppedDown?: boolean;
+        visionSubstituted?: boolean;
+        failoverAttempts?: number;
+        isByok?: boolean;
+      };
+      usage?: any;
+      hint?: string;
+    }>('/api/cycle/chat', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   // Public Unauthenticated Intake, Demo & Consulting Requests + Master Admin Inbound Queue
   verifyAccessPasscode: (passcode: string) =>
     apiFetch<{ valid: boolean; unlockedAt?: string }>('/api/public/verify-passcode', {
