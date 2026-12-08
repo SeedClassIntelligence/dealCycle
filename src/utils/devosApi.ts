@@ -425,6 +425,37 @@ export const devosApi = {
     ),
 
   // Cycle AI (Portable OpenRouter ZDR 4-Lane Multi-Model Auto-Router)
+  listFeasibilityVersions: () =>
+    apiFetch<{ versions: any[] }>('/api/underwriting/versions'),
+  saveFeasibilityVersion: (body: {
+    projectName?: string;
+    versionLabel: string;
+    inputs: any;
+    results: any;
+    provenance?: Record<string, string>;
+    notes?: string;
+  }) =>
+    apiFetch<{ version: any }>('/api/underwriting/versions', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  analyzeMarketDemographics: (address: string) =>
+    apiFetch<any>('/api/market-qap/demographics', {
+      method: 'POST',
+      body: JSON.stringify({ address }),
+    }),
+  listStateQapProfiles: () =>
+    apiFetch<{ profiles: any[] }>('/api/market-qap/qap-profiles'),
+  analyzeStateQap: (body: { stateName: string; qapYear?: number; sourceFilename?: string; qapText: string }) =>
+    apiFetch<{ profile: any; usedOpenRouter: boolean }>('/api/market-qap/qap-analyze', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  checkFundingConflicts: (body: { sources: string[]; totalUnits: number; bondPct?: number; devFeePct?: number }) =>
+    apiFetch<{ totalChecked: number; conflictCount: number; conflicts: any[] }>('/api/market-qap/conflicts', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   getCycleModels: () =>
     apiFetch<{
       configured: boolean;

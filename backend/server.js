@@ -116,6 +116,7 @@ app.use('/api/properties',    protect, resolveOrganizationContext, require('./ro
 app.use('/api/opportunities', protect, resolveOrganizationContext, require('./routes/opportunities'));
 app.use('/api/agreements',    protect, resolveOrganizationContext, require('./routes/agreements'));
 app.use('/api/underwriting',    protect, resolveOrganizationContext, require('./routes/underwriting'));
+app.use('/api/market-qap',      protect, resolveOrganizationContext, require('./routes/marketQap'));
 app.use('/api/obligations',     protect, resolveOrganizationContext, require('./routes/obligations'));
 app.use('/api/decisions',       protect, resolveOrganizationContext, require('./routes/decisions'));
 app.use('/api/documents-vault', protect, resolveOrganizationContext, require('./routes/documentsVault'));

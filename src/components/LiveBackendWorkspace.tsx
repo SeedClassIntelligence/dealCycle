@@ -24,6 +24,7 @@ import { WorkforceImpactPage } from './WorkforceImpactPage';
 import { LenderSyndicatorDesk } from './LenderSyndicatorDesk';
 import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
 import { FeasibilityDeepAnalytics } from './FeasibilityDeepAnalytics';
+import { MarketQapIntelligencePage } from './MarketQapIntelligencePage';
 import { ActiveView } from './Navigation';
 import { InfoTooltip } from './InfoTooltip';
 import {
@@ -59,6 +60,7 @@ function fmtUsd(n: number | undefined | null) {
 export type LivePageKey =
   | 'pipeline'
   | 'feasibility'
+  | 'market_qap'
   | 'vault'
   | 'exec_portfolio'
   | 'exec_project'
@@ -962,6 +964,14 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
         />
       )}
 
+      {/* DEDICATED MARKET & QAP INTELLIGENCE PAGE */}
+      {page === 'market_qap' && (
+        <MarketQapIntelligencePage
+          onStatus={(msg) => setStatusMsg(msg)}
+          onError={(msg) => setErrorMsg(msg)}
+        />
+      )}
+
       {/* ADMIN FULL-PAGE SCREENS */}
       {(page === 'admin_team' || page === 'admin_super') && (
         <AdminPage
@@ -1272,6 +1282,11 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
           <FeasibilityDeepAnalytics
             uwInputs={uwInputs}
             parcelResult={parcelResult}
+            onApplyInputs={(patch) => {
+              const next = { ...uwInputs, ...patch };
+              setUwInputs(next);
+              runLiveCalculation(next);
+            }}
             onStatus={(msg) => setStatusMsg(msg)}
           />
         </div>

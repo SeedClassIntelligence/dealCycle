@@ -1,10 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import {
   TrendingDown,
   SplitSquareHorizontal,
-  Landmark,
   Image as ImageIcon,
-  Plus,
   Upload,
   X,
   CheckCircle2,
@@ -12,9 +11,14 @@ import {
   Sparkles,
   Copy,
   Download,
+  FileSpreadsheet,
+  Save,
+  GitCompare,
+  Calendar,
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
 import { devosApi } from '../utils/devosApi';
+import { FeasibilityCashFlowHtcTab } from './FeasibilityCashFlowHtcTab';
 
 export interface FeasibilityInputs {
   n1: number;
@@ -34,6 +38,7 @@ export interface FeasibilityInputs {
 interface Props {
   uwInputs: FeasibilityInputs;
   parcelResult: any | null;
+  onApplyInputs?: (patch: Partial<FeasibilityInputs>) => void;
   onStatus: (msg: string) => void;
 }
 
@@ -235,8 +240,36 @@ const DEFAULT_BUILDINGS: BuildingRow[] = [
   { id: 'b6', name: 'Building 6', units: 24, stories: 3 },
 ];
 
-export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResult, onStatus }) => {
-  const [tab, setTab] = useState<'sensitivity' | 'twin' | 'incentives' | 'visuals'>('sensitivity');
+export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResult, onApplyInputs, onStatus }) => {
+  const [tab, setTab] = useState<'sensitivity' | 'twin' | 'cashflow' | 'visuals'>('sensitivity');
+
+  // Module 2: Excel (.xlsx) Import/Export + Saved Versions & v1 vs v2 Diff
+  const [savedVersions, setSavedVersions] = useState<any[]>([]);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [verLabel, setVerLabel] = useState('');
+  const [verNotes, setVerNotes] = useState('');
+  const [showDiffModal, setShowDiffModal] = useState(false);
+  const [diffAId, setDiffAId] = useState('');
+  const [diffBId, setDiffBId] = useState('');
+  const [excelImportPreview, setExcelImportPreview] = useState<{
+    filename: string;
+    sheets: string[];
+    detected: Partial<FeasibilityInputs>;
+  } | null>(null);
+
+  useEffect(() => {
+    devosApi
+      .listFeasibilityVersions()
+      .then((r) => {
+        const list = r?.versions || [];
+        setSavedVersions(list);
+        if (list.length >= 2) {
+          setDiffAId(list[1].id);
+          setDiffBId(list[0].id);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Twin Phase Splitter inputs
   const [nineCap, setNineCap] = useState(1500000);
@@ -460,6 +493,109 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
   const parkingPct = Math.min(100, Math.round((parkingSqft / siteSqft) * 100));
   const openSpacePct = Math.max(0, 100 - footprintPct - parkingPct);
 
+  const handleExportXlsx = () => {
+    const wb = XLSX.utils.book_new();
+    const summaryRows = [
+      ['DealCycle Multi-Tab LIHTC Pro Forma', new Date().toISOString().slice(0, 10)],
+      ['Units (1BR / 2BR)', `${uwInputs.n1} / ${uwInputs.n2} (${totalUnits} total)`],
+      ['Hard Cost ($/GSF)', uwInputs.hardPSF],
+      ['Credit Rate / Price', `${(uwInputs.creditRate * 100).toFixed(1)}% / $${uwInputs.price}`],
+      ['130% Basis Boost', uwInputs.boost ? 'YES' : 'NO'],
+      ['Total Development Cost (TDC)', Math.round(scenarios.base.tdc)],
+      ['TDC Per Unit', Math.round(scenarios.base.tdcPerUnit)],
+      ['LIHTC Equity', Math.round(scenarios.base.equity)],
+      ['Permanent Loan', Math.round(scenarios.base.permLoan)],
+      ['Year 1 NOI', Math.round(scenarios.base.noi)],
+      ['Funding Gap (Before Deferral)', Math.round(scenarios.base.gapBeforeDeferral)],
+      ['Gap After 50% Fee Deferral', Math.round(scenarios.base.gapAfterDeferral)],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary & Pencil Test');
+
+    const scenRows = [
+      ['Line Item', 'Low Hard Cost', 'Base Case', 'High Hard Cost'],
+      ['Hard Cost', Math.round(scenarios.low.hardCost), Math.round(scenarios.base.hardCost), Math.round(scenarios.high.hardCost)],
+      ['Developer Fee', Math.round(scenarios.low.devFee), Math.round(scenarios.base.devFee), Math.round(scenarios.high.devFee)],
+      ['Total Development Cost', Math.round(scenarios.low.tdc), Math.round(scenarios.base.tdc), Math.round(scenarios.high.tdc)],
+      ['LIHTC Equity', Math.round(scenarios.low.equity), Math.round(scenarios.base.equity), Math.round(scenarios.high.equity)],
+      ['Permanent Loan', Math.round(scenarios.low.permLoan), Math.round(scenarios.base.permLoan), Math.round(scenarios.high.permLoan)],
+      ['Gap After Deferral', Math.round(scenarios.low.gapAfterDeferral), Math.round(scenarios.base.gapAfterDeferral), Math.round(scenarios.high.gapAfterDeferral)],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(scenRows), 'Low-Base-High');
+
+    const twinRows = [
+      ['Metric', 'Phase A (9%)', 'Phase B (4%+Bonds)', 'Combined Twin', 'All 4%'],
+      ['Units', twin.phaseA.units, twin.phaseB.units, totalUnits, totalUnits],
+      ['TDC', Math.round(twin.phaseA.tdc), Math.round(twin.phaseB.tdc), Math.round(twin.combinedTdc), Math.round(twin.all4.tdc)],
+      ['Annual Credits', Math.round(twin.phaseA.annualCredits), Math.round(twin.phaseB.annualCredits), Math.round(twin.combinedCredits), Math.round(twin.all4.annualCredits)],
+      ['LIHTC Equity', Math.round(twin.phaseA.equity), Math.round(twin.phaseB.equity), Math.round(twin.combinedEquity), Math.round(twin.all4.equity)],
+      ['Gap After Deferral', Math.round(twin.phaseA.gapAfterDeferral), Math.round(twin.phaseB.gapAfterDeferral), Math.round(twin.combinedGapAfter), Math.round(twin.all4.gapAfterDeferral)],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(twinRows), '9%+4% Twin');
+
+    XLSX.writeFile(wb, `DealCycle_LIHTC_ProForma_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    onStatus('Exported 3-sheet Excel (.xlsx) LIHTC Pro Forma workbook.');
+  };
+
+  const handleImportXlsx = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const wb = XLSX.read(reader.result, { type: 'array' });
+        const detected: Partial<FeasibilityInputs> = {};
+        for (const sName of wb.SheetNames) {
+          const rows = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[sName], { header: 1 });
+          for (const row of rows) {
+            const label = String(row?.[0] || '').toLowerCase();
+            const val = Number(String(row?.[1] || '').replace(/[$,%\s,]/g, ''));
+            if (!Number.isFinite(val) || val <= 0) continue;
+            if (label.includes('hard cost') && val >= 80 && val <= 600) detected.hardPSF = val;
+            if (label.includes('credit price') && val >= 0.5 && val <= 1.2) detected.price = val;
+            if ((label.includes('loan rate') || label.includes('interest rate')) && val > 0 && val < 20) {
+              detected.rate = val > 1 ? +(val / 100).toFixed(4) : val;
+            }
+            if (label.includes('dscr') && val >= 1.0 && val <= 2.0) detected.dscr = val;
+            if (label.includes('1br') && val < 1000) detected.n1 = Math.round(val);
+            if (label.includes('2br') && val < 1000) detected.n2 = Math.round(val);
+          }
+        }
+        setExcelImportPreview({ filename: file.name, sheets: wb.SheetNames, detected });
+        onStatus(`Parsed Excel workbook "${file.name}" (${wb.SheetNames.length} sheet(s)). Review extracted inputs below.`);
+      } catch {
+        onStatus('Could not parse Excel file. Ensure it is a valid .xlsx, .xls, or .csv workbook.');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
+
+  const handleSaveVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verLabel.trim()) return;
+    try {
+      const res = await devosApi.saveFeasibilityVersion({
+        projectName: parcelResult?.matchedAddress || 'Active Feasibility Model',
+        versionLabel: verLabel.trim(),
+        inputs: uwInputs,
+        results: scenarios.base,
+        notes: verNotes.trim(),
+      });
+      const updated = [res.version, ...savedVersions];
+      setSavedVersions(updated);
+      if (updated.length >= 2) {
+        setDiffAId(updated[1].id);
+        setDiffBId(updated[0].id);
+      }
+      setVerLabel('');
+      setVerNotes('');
+      setShowSaveModal(false);
+      onStatus(`Saved Pro Forma version "${res.version.version_label}" to PostgreSQL.`);
+    } catch (err: any) {
+      onStatus(err?.message || 'Failed to save version');
+    }
+  };
+
   const handleUploadVisual = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -483,7 +619,7 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
 
   return (
     <div className="lg:col-span-12 bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 space-y-5 text-xs">
-      {/* Header + 4-Tab Bar */}
+      {/* Header + Excel & Version Toolbar + 4-Tab Bar */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -492,38 +628,128 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
             </span>
             <InfoTooltip
               title="Unified DealCycle Feasibility Package"
-              content="Replaces standalone HTML feasibility spreadsheets. Automatically recalculates Low/Base/High sensitivity, 9% + 4% Twin Splits, Incentive Stack, Entitlement Log, and Site Plan / Parking checks from your live inputs above."
+              content="Includes Excel (.xlsx) import/export, PostgreSQL version comparison, Low/Base/High sensitivity, 9% + 4% Twin Splits, 15–30 Year Cash Flow & HTC, and Site Plan / Cycle Vision."
               badge="All-In-One"
               position="bottom-right"
             />
           </div>
           <h3 className="text-base font-bold text-white mt-1">
-            Deep Sensitivity, 9% + 4% Twin Splitter, Incentives &amp; Site Plan Package
+            Sensitivity, 9% + 4% Twin, 15–30 Yr Cash Flow / HTC &amp; Visual Studio
           </h3>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: 'sensitivity', label: '1. Low / Base / High & Gap Movers', icon: TrendingDown },
-            { id: 'twin', label: '2. 9% + 4% Twin Splitter', icon: SplitSquareHorizontal },
-            { id: 'incentives', label: '3. Incentives & Entitlements', icon: Landmark },
-            { id: 'visuals', label: '4. Site Plan, Parking & Visuals', icon: ImageIcon },
-          ].map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id as any)}
-              className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                tab === id
-                  ? 'bg-emerald-400 text-slate-950'
-                  : 'bg-slate-950 border border-slate-800 text-slate-300 hover:text-white'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
+        {/* Module 2 Top Action Toolbar: Excel .xlsx + Save & Compare Versions */}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1.5 cursor-pointer">
+            <Upload className="w-3.5 h-3.5 text-emerald-400" /> Import .xlsx
+            <input type="file" accept=".xlsx,.xls,.csv" onChange={handleImportXlsx} className="hidden" />
+          </label>
+          <button
+            type="button"
+            onClick={handleExportXlsx}
+            className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> Export .xlsx
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSaveModal(!showSaveModal)}
+            className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" /> Save Version ({savedVersions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDiffModal(true)}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <GitCompare className="w-3.5 h-3.5" /> Compare Versions
+          </button>
         </div>
+      </div>
+
+      {/* Inline Excel Import Review Banner */}
+      {excelImportPreview && (
+        <div className="bg-slate-950 border border-emerald-500/40 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-emerald-300">
+              Excel Parsed: {excelImportPreview.filename} ({excelImportPreview.sheets.join(', ')})
+            </div>
+            <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+              Detected fields:{' '}
+              {Object.keys(excelImportPreview.detected).length > 0
+                ? JSON.stringify(excelImportPreview.detected)
+                : 'Workbook loaded — adjust inputs directly or save as baseline version.'}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {onApplyInputs && Object.keys(excelImportPreview.detected).length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onApplyInputs(excelImportPreview.detected);
+                  setExcelImportPreview(null);
+                  onStatus('Applied extracted Excel pro forma inputs to Feasibility Studio.');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer"
+              >
+                Apply to Model
+              </button>
+            )}
+            <button type="button" onClick={() => setExcelImportPreview(null)} className="text-slate-400 hover:text-white cursor-pointer">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Inline Save Version Form */}
+      {showSaveModal && (
+        <form onSubmit={handleSaveVersion} className="bg-slate-950 border border-emerald-500/40 rounded-xl p-3.5 flex flex-wrap items-center gap-2.5">
+          <input
+            required
+            value={verLabel}
+            onChange={(e) => setVerLabel(e.target.value)}
+            placeholder="Version label (e.g., v1 Base 4%, v2 +130% Boost)"
+            className="flex-1 min-w-[200px] bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200"
+          />
+          <input
+            value={verNotes}
+            onChange={(e) => setVerNotes(e.target.value)}
+            placeholder="Assumptions / notes (optional)"
+            className="flex-1 min-w-[200px] bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200"
+          />
+          <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer">
+            Save Snapshot
+          </button>
+          <button type="button" onClick={() => setShowSaveModal(false)} className="text-slate-400 hover:text-white cursor-pointer px-2">
+            Cancel
+          </button>
+        </form>
+      )}
+
+      {/* Clean 4-Tab Bar */}
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
+        {[
+          { id: 'sensitivity', label: '1. Low / Base / High & Gap Movers', icon: TrendingDown },
+          { id: 'twin', label: '2. 9% + 4% Twin Splitter', icon: SplitSquareHorizontal },
+          { id: 'cashflow', label: '3. 15–30 Yr Cash Flow, Income Avg & HTC', icon: Calendar },
+          { id: 'visuals', label: '4. Site Plan, Parking & Cycle Vision', icon: ImageIcon },
+        ].map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id as any)}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              tab === id
+                ? 'bg-emerald-400 text-slate-950'
+                : 'bg-slate-950 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
       {/* TAB 1: LOW / BASE / HIGH + 6-CHECK PENCIL TEST + WHAT MOVES THE GAP */}
@@ -776,157 +1002,21 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
         </div>
       )}
 
-      {/* TAB 3: INCENTIVE STACK & ENTITLEMENT TIMELINE */}
-      {tab === 'incentives' && (
-        <div className="space-y-5">
-          {/* Incentive Stack */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="font-bold text-white text-sm">Incentive Stack Tied to LIHTC Structure</div>
-              <button
-                type="button"
-                onClick={() => setShowAddInc(!showAddInc)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Program
-              </button>
-            </div>
-
-            {showAddInc && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!incProg.trim()) return;
-                  setIncentives((prev) => [
-                    ...prev,
-                    { id: `inc_${Date.now()}`, program: incProg.trim(), whatItDoes: incDesc.trim(), status: incStatus, source: incSrc.trim() || 'Team Input' },
-                  ]);
-                  setIncProg('');
-                  setIncDesc('');
-                  setIncSrc('');
-                  setShowAddInc(false);
-                  onStatus('Added program to Incentive Stack.');
-                }}
-                className="bg-slate-950 border border-emerald-500/30 rounded-xl p-3 grid sm:grid-cols-4 gap-2"
-              >
-                <input required value={incProg} onChange={(e) => setIncProg(e.target.value)} placeholder="Program name" className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                <input required value={incDesc} onChange={(e) => setIncDesc(e.target.value)} placeholder="What it does" className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                <select value={incStatus} onChange={(e) => setIncStatus(e.target.value as any)} className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200">
-                  <option>Yes</option>
-                  <option>Possible</option>
-                  <option>Not yet confirmed</option>
-                  <option>No</option>
-                </select>
-                <div className="flex gap-1.5">
-                  <input value={incSrc} onChange={(e) => setIncSrc(e.target.value)} placeholder="Source" className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer">Add</button>
-                </div>
-              </form>
-            )}
-
-            <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
-                    <th className="py-2.5 px-4">Program</th>
-                    <th className="py-2.5 px-4">What It Does</th>
-                    <th className="py-2.5 px-4">Applies</th>
-                    <th className="py-2.5 px-4">Source</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {syncedIncentives.map((item) => (
-                    <tr key={item.id}>
-                      <td className="py-2.5 px-4 font-semibold text-white">{item.program}</td>
-                      <td className="py-2.5 px-4 text-slate-400">{item.whatItDoes}</td>
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
-                            item.status === 'Yes'
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : item.status === 'No'
-                              ? 'bg-rose-500/15 text-rose-300'
-                              : item.status === 'Possible'
-                              ? 'bg-sky-500/15 text-sky-300'
-                              : 'bg-amber-500/15 text-amber-300'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 font-mono text-[11px] text-slate-400">{item.source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Entitlement History */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="font-bold text-white text-sm">Entitlement &amp; Zoning History Log</div>
-              <button
-                type="button"
-                onClick={() => setShowAddEnt(!showAddEnt)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Log Hearing / Vote
-              </button>
-            </div>
-
-            {showAddEnt && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!entWhen.trim() || !entWhat.trim()) return;
-                  setEntitlements((prev) => [
-                    ...prev,
-                    { id: `ent_${Date.now()}`, when: entWhen.trim(), whatHappened: entWhat.trim(), units: entUnits.trim() || `${totalUnits} units`, source: entSrc.trim() || 'City Record' },
-                  ]);
-                  setEntWhen('');
-                  setEntWhat('');
-                  setEntUnits('');
-                  setEntSrc('');
-                  setShowAddEnt(false);
-                  onStatus('Added entitlement milestone.');
-                }}
-                className="bg-slate-950 border border-emerald-500/30 rounded-xl p-3 grid sm:grid-cols-4 gap-2"
-              >
-                <input required value={entWhen} onChange={(e) => setEntWhen(e.target.value)} placeholder="Date (e.g., Dec 2026)" className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                <input required value={entWhat} onChange={(e) => setEntWhat(e.target.value)} placeholder="Hearing outcome / waivers" className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                <input value={entUnits} onChange={(e) => setEntUnits(e.target.value)} placeholder="Entitled units" className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                <div className="flex gap-1.5">
-                  <input value={entSrc} onChange={(e) => setEntSrc(e.target.value)} placeholder="Source" className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
-                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer">Save</button>
-                </div>
-              </form>
-            )}
-
-            <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
-                    <th className="py-2.5 px-4">When</th>
-                    <th className="py-2.5 px-4">What Happened</th>
-                    <th className="py-2.5 px-4">Entitled Units</th>
-                    <th className="py-2.5 px-4">Source</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {entitlements.map((ev) => (
-                    <tr key={ev.id}>
-                      <td className="py-2.5 px-4 font-mono text-emerald-300 whitespace-nowrap">{ev.when}</td>
-                      <td className="py-2.5 px-4 text-slate-300">{ev.whatHappened}</td>
-                      <td className="py-2.5 px-4 font-mono text-white whitespace-nowrap">{ev.units}</td>
-                      <td className="py-2.5 px-4 text-slate-400">{ev.source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {/* TAB 3: 15–30 YEAR CASH FLOW, INCOME AVERAGING, PBVs & HTC */}
+      {tab === 'cashflow' && (
+        <FeasibilityCashFlowHtcTab
+          units={totalUnits}
+          baseTdc={scenarios.base.tdc}
+          baseEligibleBasis={scenarios.base.eligibleBasis}
+          baseDevFee={scenarios.base.devFee}
+          baseDeferredFee={scenarios.base.deferredFeeCap}
+          basePermLoan={scenarios.base.permLoan}
+          baseEquity={scenarios.base.equity}
+          loanRate={uwInputs.rate}
+          loanAmort={uwInputs.amort}
+          creditRate={uwInputs.creditRate}
+          creditPrice={uwInputs.price}
+        />
       )}
 
       {/* TAB 4: SITE PLAN, PARKING CALCULATOR, BUILDING TAKE-OFF & VISUAL PACKAGE */}
@@ -1177,6 +1267,94 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
           </div>
         </div>
       )}
+
+      {/* Compare Pro Forma Versions (v1 vs v2 Diff Modal) */}
+      {showDiffModal && (() => {
+        const verA = savedVersions.find((v) => v.id === diffAId) || savedVersions[1] || null;
+        const verB = savedVersions.find((v) => v.id === diffBId) || savedVersions[0] || null;
+        const resA = verA?.results_json || {};
+        const resB = verB?.results_json || {};
+        return (
+          <div
+            onClick={() => setShowDiffModal(false)}
+            className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-mono uppercase text-emerald-400">PostgreSQL Pro Forma Diff</div>
+                  <h3 className="text-base font-bold text-white">Compare Saved Versions (What Moved the Gap?)</h3>
+                </div>
+                <button type="button" onClick={() => setShowDiffModal(false)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+              </div>
+
+              {savedVersions.length < 2 ? (
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-6 text-center text-slate-400">
+                  Save at least 2 named snapshots using <strong className="text-emerald-300">Save Version</strong> (for example: <em>v1 Base 4%</em> and <em>v2 +130% Boost</em>) to compare them side-by-side here.
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-400 mb-1">Baseline Version (A)</label>
+                      <select value={verA?.id || ''} onChange={(e) => setDiffAId(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200">
+                        {savedVersions.map((v) => (
+                          <option key={v.id} value={v.id}>{v.version_label} ({String(v.created_at).slice(0, 10)})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 mb-1">Comparison Version (B)</label>
+                      <select value={verB?.id || ''} onChange={(e) => setDiffBId(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200">
+                        {savedVersions.map((v) => (
+                          <option key={v.id} value={v.id}>{v.version_label} ({String(v.created_at).slice(0, 10)})</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
+                    <table className="w-full text-left font-mono">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400 font-sans">
+                          <th className="py-2.5 px-4">Metric</th>
+                          <th className="py-2.5 px-4 text-right">{verA?.version_label}</th>
+                          <th className="py-2.5 px-4 text-right">{verB?.version_label}</th>
+                          <th className="py-2.5 px-4 text-right text-emerald-300">Delta (B - A)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {[
+                          ['Total Development Cost', Number(resA.tdc || 0), Number(resB.tdc || 0)],
+                          ['LIHTC Tax Credit Equity', Number(resA.equity || 0), Number(resB.equity || 0)],
+                          ['Permanent Loan', Number(resA.permLoan || 0), Number(resB.permLoan || 0)],
+                          ['Year 1 NOI', Number(resA.noi || 0), Number(resB.noi || 0)],
+                          ['Gap After Fee Deferral', Number(resA.gapAfterDeferral || 0), Number(resB.gapAfterDeferral || 0)],
+                        ].map(([lbl, a, b]) => {
+                          const diff = (b as number) - (a as number);
+                          return (
+                            <tr key={lbl as string} className={lbl === 'Gap After Fee Deferral' ? 'font-bold bg-slate-900/70 text-white' : 'text-slate-300'}>
+                              <td className="py-2.5 px-4 font-sans">{lbl as string}</td>
+                              <td className="py-2.5 px-4 text-right">{fmtUsd(a as number)}</td>
+                              <td className="py-2.5 px-4 text-right">{fmtUsd(b as number)}</td>
+                              <td className={`py-2.5 px-4 text-right ${diff === 0 ? 'text-slate-500' : (lbl === 'Gap After Fee Deferral' ? diff < 0 : diff > 0) ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {diff === 0 ? '—' : `${diff > 0 ? '+' : ''}${fmtUsd(diff)}`}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Lightbox Modal */}
       {lightbox && (
