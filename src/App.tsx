@@ -20,6 +20,7 @@ import { LandingPage } from './components/LandingPage';
 import { LiveBackendWorkspace } from './components/LiveBackendWorkspace';
 import { DealCycleFunnel } from './components/DealCycleFunnel';
 import { CycleAgentDrawer } from './components/CycleAgentDrawer';
+import { FeedbackWidget } from './components/FeedbackWidget';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { calculateTotalUses } from './utils/underwritingCalculators';
@@ -659,6 +660,9 @@ export default function App() {
         onClose={() => setIsNewDealModalOpen(false)}
         onCreateDeal={handleCreateNewDeal}
       />
+
+      {/* Team Suggestions & Bug Fix Box (PostgreSQL + Direct Email to dealcycle702@gmail.com) */}
+      <FeedbackWidget activeView={activeView} user={effectiveUser} />
 
       {/* Cycle — Built-in Managed DealCycle AI Agent (Works seamlessly in any account) */}
       <CycleAgentDrawer

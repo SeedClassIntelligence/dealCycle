@@ -521,7 +521,7 @@ export const devosApi = {
       body: JSON.stringify({ passcode }),
     }),
   submitPublicRequest: (body: {
-    requestType?: 'DEMO_ACCESS' | 'PROPERTY_INTAKE' | 'WORKFORCE_CONSULTING' | 'ENTERPRISE_QUOTE';
+    requestType?: 'DEMO_ACCESS' | 'PROPERTY_INTAKE' | 'WORKFORCE_CONSULTING' | 'ENTERPRISE_QUOTE' | 'TEAM_FEEDBACK' | 'BUG_REPORT';
     organizationName: string;
     contactName?: string;
     contactEmail: string;
@@ -532,7 +532,7 @@ export const devosApi = {
     notes?: string;
     metadata?: Record<string, any>;
   }) =>
-    apiFetch<{ request: any; message: string }>('/api/public/requests', {
+    apiFetch<{ request: any; emailed?: boolean; ownerEmail?: string; message: string }>('/api/public/requests', {
       method: 'POST',
       body: JSON.stringify(body),
     }),

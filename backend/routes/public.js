@@ -7,7 +7,37 @@ const crypto = require('crypto');
 const router = express.Router();
 const { query } = require('../db/pool');
 
-const ALLOWED_TYPES = ['DEMO_ACCESS', 'PROPERTY_INTAKE', 'WORKFORCE_CONSULTING', 'ENTERPRISE_QUOTE'];
+const ALLOWED_TYPES = ['DEMO_ACCESS', 'PROPERTY_INTAKE', 'WORKFORCE_CONSULTING', 'ENTERPRISE_QUOTE', 'TEAM_FEEDBACK', 'BUG_REPORT'];
+
+async function notifyOwnerByEmail(record) {
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const toEmail = (process.env.FEEDBACK_TO_EMAIL || 'dealcycle702@gmail.com').trim();
+  if (!resendKey || !toEmail) return false;
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.FEEDBACK_FROM_EMAIL || 'DealCycle Alerts <onboarding@resend.dev>',
+        to: [toEmail],
+        subject: `[DealCycle ${record.request_type}] ${record.organization_name}`,
+        text: [
+          `Type: ${record.request_type}`,
+          `From: ${record.contact_name || 'Team Member'} (${record.contact_email})`,
+          `Page / Segment: ${record.role_or_segment || 'General'}`,
+          `Notes:\n${record.notes || '(none)'}`,
+          `\nLogged in PostgreSQL ID: ${record.id}`,
+        ].join('\n'),
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
 
 // Private Partner Preview Passcode Verification
 router.post('/verify-passcode', (req, res) => {
@@ -71,9 +101,18 @@ router.post('/requests', async (req, res, next) => {
       metadata && typeof metadata === 'object' ? metadata : {},
     ]);
 
+    const emailed = await notifyOwnerByEmail({
+      ...rows[0],
+      contact_name: contactName || null,
+      role_or_segment: roleOrSegment || null,
+      notes: notes || null,
+    });
+
     res.status(201).json({
       request: rows[0],
-      message: `Request received (${rows[0].id}) and queued for onboarding review.`,
+      emailed,
+      ownerEmail: process.env.FEEDBACK_TO_EMAIL || 'dealcycle702@gmail.com',
+      message: `Request received (${rows[0].id}) and queued for review.`,
     });
   } catch (err) {
     next(err);
