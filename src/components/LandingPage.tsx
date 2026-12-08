@@ -15,6 +15,8 @@ import {
   GitBranch,
   Scale,
   Users,
+  Calculator,
+  Layers,
 } from 'lucide-react';
 import { PublicIntakePortal } from './PublicIntakePortal';
 
@@ -401,7 +403,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">BORROWER SIDE</span>
                   </div>
                   <ol className="space-y-2.5 text-slate-300">
-                    <li><span className="font-mono text-emerald-400 mr-2">01.</span> <strong className="text-white">Plan &amp; Pre-Development</strong> — 12-stage Deal Pipeline, LIHTC Feasibility &amp; live QCT/DDA/FEMA GIS lookup.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">01.</span> <strong className="text-white">Plan, Market &amp; LIHTC Underwriting</strong> — 12-stage Deal Pipeline, 15–30 Yr Cash Flow / HTC, 9%+4% Twin, Excel `.xlsx` Round-Trip, live HUD/FEMA/Census ACS &amp; State QAP Analyzer.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">02.</span> <strong className="text-white">Design, Permits &amp; Contracts</strong> — Contract-gated SOW Kanban, City Plan-Check Corrections &amp; 30-Party Legal.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">03.</span> <strong className="text-white">Budget &amp; Forecast</strong> — Balanced Capital Stack, Live ACR Budget Lines &amp; Change Orders.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">04.</span> <strong className="text-white">Central Inbox, Vendors &amp; Documents</strong> — 9-category Vault, Side-by-Side Document Reviewer &amp; Task-Linked Messages.</li>
@@ -443,13 +445,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {[
                 {
                   icon: Sparkles,
-                  title: 'Cycle — Built-In Managed AI Agent',
-                  desc: 'Works seamlessly in every client account with zero API key setup. Reads live PostgreSQL projects, blockers, permits, contracts, and ACR budgets — backed by an operator-managed model-agnostic router.',
+                  title: 'Cycle AI (OpenRouter ZDR) & Cycle Vision',
+                  desc: 'Built-in 4-lane Zero-Data-Retention AI router (Fast, Balanced, Coding, Reasoning) reading live PostgreSQL projects, plus Schematic-to-Rendering conversion from 2D site plans.',
+                },
+                {
+                  icon: Calculator,
+                  title: '15–30 Yr LIHTC Cash Flow, Twin & HTC',
+                  desc: 'Low/Base/High sensitivity, 9% + 4% Twin Phase Splitter, Post-2025 25% Bond Test, Income Averaging (≤60% AMI), PBVs, Subordinated PM Fees, HTC §50(c) basis cuts & 15-Yr Deferred Fee payoff test.',
+                },
+                {
+                  icon: Layers,
+                  title: 'Excel (.xlsx) Round-Trip & Version Diff',
+                  desc: 'Import existing developer or syndicator Excel pro formas directly into DealCycle, export multi-sheet .xlsx workbooks, and save/compare PostgreSQL versions side-by-side to see what moved the gap.',
                 },
                 {
                   icon: MapPin,
-                  title: 'Live HUD QCT/DDA, FEMA & OZ GIS Map',
-                  desc: 'Type any US address to automatically verify 130% LIHTC Basis Boost eligibility (QCT/DDA), FEMA Flood Zone (NFHL), Federal Opportunity Zone, and Census Tract — 1-click apply to underwriting.',
+                  title: 'Live Census ACS, HUD QCT/DDA & Lease-Up',
+                  desc: 'Enter any US address for live HUD QCT/DDA 130% Basis Boost, FEMA Flood, Opportunity Zone, US Census ACS tract demographics, AMI rent discounts, lease-up absorption, and Property Mgmt PUPM sign-off.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Upload-Any-State QAP & Conflict Detector',
+                  desc: 'Upload any state QAP to extract credit caps, cost caps, bond limits, and scoring criteria into PostgreSQL — paired with an automated multi-funding conflict engine (Davis-Bacon, §50(c), bond caps, SLR).',
                 },
                 {
                   icon: FileSearch,
@@ -463,8 +480,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 },
                 {
                   icon: DollarSign,
-                  title: 'Live ACR, Change Orders & Lender Draws',
-                  desc: 'Exact-decimal PostgreSQL construction finance with hard 422 Lien Waiver & budget-overrun gates, 4%/9% LIHTC Pencil Test, Stress Tests, and 1-click Excel (.csv) export.',
+                  title: 'Live ACR, Draws, Invoices & Native E-Sign',
+                  desc: 'Exact-decimal construction finance with hard 422 Lien Waiver gates, duplicate-invoice blocking, QuickBooks/Yardi CSV export, live HMAC webhooks, and built-in SHA-256 ESIGN/UETA e-signatures.',
                 },
                 {
                   icon: HardHat,

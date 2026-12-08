@@ -252,6 +252,12 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
                 </span>
               </div>
 
+              {marketData.acsNotice && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+                  {marketData.acsNotice}
+                </div>
+              )}
+
               {marketData.acs && (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
                   {[

@@ -47,59 +47,67 @@ router.post('/demographics', async (req, res, next) => {
 
     // Query free official US Census ACS 5-Year API (2023 vintage) for tract demographics
     let acs = null;
+    let acsNotice = null;
+    const censusKey = (process.env.CENSUS_API_KEY || '').trim();
     if (stateFips && countyFips && tractCode) {
-      const vars = [
-        'B01003_001E', // Population
-        'B19013_001E', // Median Household Income
-        'B25064_001E', // Median Gross Rent
-        'B25003_001E', // Total Occupied Units
-        'B25003_003E', // Renter-Occupied Units
-        'B25070_001E', // Total Renters Reporting Burden
-        'B25070_007E', // 30-34.9%
-        'B25070_008E', // 35-39.9%
-        'B25070_009E', // 40-49.9%
-        'B25070_010E', // 50%+
-        'B23025_003E', // Civilian Labor Force
-        'B23025_005E', // Unemployed
-      ].join(',');
+      if (!censusKey) {
+        acsNotice =
+          'US Census ACS API now requires a free CENSUS_API_KEY in backend/.env (instant free signup at api.census.gov/data/key_signup.html). Live Census Geocoder, Tract GEOID, and HUD AMI Rent Schedule are active below.';
+      } else {
+        const vars = [
+          'B01003_001E', // Population
+          'B19013_001E', // Median Household Income
+          'B25064_001E', // Median Gross Rent
+          'B25003_001E', // Total Occupied Units
+          'B25003_003E', // Renter-Occupied Units
+          'B25070_001E', // Total Renters Reporting Burden
+          'B25070_007E', // 30-34.9%
+          'B25070_008E', // 35-39.9%
+          'B25070_009E', // 40-49.9%
+          'B25070_010E', // 50%+
+          'B23025_003E', // Civilian Labor Force
+          'B23025_005E', // Unemployed
+        ].join(',');
 
-      const acsUrl =
-        `https://api.census.gov/data/2023/acs/acs5?get=NAME,${vars}` +
-        `&for=tract:${tractCode}&in=state:${stateFips}%20county:${countyFips}`;
-      try {
-        const rows = await fetchJsonWithTimeout(acsUrl, 10000);
-        if (Array.isArray(rows) && rows.length >= 2) {
-          const hdr = rows[0];
-          const vals = rows[1];
-          const map = {};
-          hdr.forEach((k, i) => {
-            const num = Number(vals[i]);
-            map[k] = Number.isFinite(num) && num >= 0 ? num : null;
-          });
-          const totOcc = map.B25003_001E || 0;
-          const renterOcc = map.B25003_003E || 0;
-          const rentBase = map.B25070_001E || 0;
-          const burdened =
-            (map.B25070_007E || 0) +
-            (map.B25070_008E || 0) +
-            (map.B25070_009E || 0) +
-            (map.B25070_010E || 0);
-          const labor = map.B23025_003E || 0;
-          const unemp = map.B23025_005E || 0;
+        const acsUrl =
+          `https://api.census.gov/data/2023/acs/acs5?get=NAME,${vars}` +
+          `&for=tract:${tractCode}&in=state:${stateFips}%20county:${countyFips}&key=${encodeURIComponent(censusKey)}`;
+        try {
+          const rows = await fetchJsonWithTimeout(acsUrl, 10000);
+          if (Array.isArray(rows) && rows.length >= 2) {
+            const hdr = rows[0];
+            const vals = rows[1];
+            const map = {};
+            hdr.forEach((k, i) => {
+              const num = Number(vals[i]);
+              map[k] = Number.isFinite(num) && num >= 0 ? num : null;
+            });
+            const totOcc = map.B25003_001E || 0;
+            const renterOcc = map.B25003_003E || 0;
+            const rentBase = map.B25070_001E || 0;
+            const burdened =
+              (map.B25070_007E || 0) +
+              (map.B25070_008E || 0) +
+              (map.B25070_009E || 0) +
+              (map.B25070_010E || 0);
+            const labor = map.B23025_003E || 0;
+            const unemp = map.B23025_005E || 0;
 
-          acs = {
-            tractName: vals[0],
-            population: map.B01003_001E,
-            medianHouseholdIncome: map.B19013_001E,
-            medianGrossRent: map.B25064_001E,
-            renterOccupiedUnits: renterOcc,
-            renterSharePct: totOcc > 0 ? +((renterOcc / totOcc) * 100).toFixed(1) : null,
-            rentBurdenedPct: rentBase > 0 ? +((burdened / rentBase) * 100).toFixed(1) : null,
-            unemploymentRatePct: labor > 0 ? +((unemp / labor) * 100).toFixed(1) : null,
-          };
+            acs = {
+              tractName: vals[0],
+              population: map.B01003_001E,
+              medianHouseholdIncome: map.B19013_001E,
+              medianGrossRent: map.B25064_001E,
+              renterOccupiedUnits: renterOcc,
+              renterSharePct: totOcc > 0 ? +((renterOcc / totOcc) * 100).toFixed(1) : null,
+              rentBurdenedPct: rentBase > 0 ? +((burdened / rentBase) * 100).toFixed(1) : null,
+              unemploymentRatePct: labor > 0 ? +((unemp / labor) * 100).toFixed(1) : null,
+            };
+          }
+        } catch {
+          acs = null;
+          acsNotice = 'Could not reach US Census ACS endpoint with configured CENSUS_API_KEY.';
         }
-      } catch {
-        acs = null;
       }
     }
 
@@ -128,6 +136,7 @@ router.post('/demographics', async (req, res, next) => {
         geoid,
       },
       acs,
+      acsNotice,
       estimatedAreaMfi: mfi,
       amiTable,
       source: 'US Census Bureau Geocoder + ACS 5-Year (2023) Live API',
