@@ -59,13 +59,71 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
   const [pmValidated, setPmValidated] = useState(false);
   const [pmSigner, setPmSigner] = useState('');
 
-  // TAB 2: Upload-Any-State QAP Analyzer
+  // TAB 2: Upload-Any-State QAP Analyzer + Side-by-Side PDF Reviewer
   const [qapProfiles, setQapProfiles] = useState<any[]>([]);
   const [qapState, setQapState] = useState('Nevada');
   const [qapYear, setQapYear] = useState(2026);
   const [qapFilename, setQapFilename] = useState('');
   const [qapText, setQapText] = useState('');
+  const [qapPdfUrl, setQapPdfUrl] = useState<string | null>(null);
   const [qapBusy, setQapBusy] = useState(false);
+
+  // Side-by-Side Human-in-the-Loop Editable QAP Review State
+  const [reviewingProfile, setReviewingProfile] = useState<any | null>(null);
+  const [editStateName, setEditStateName] = useState('');
+  const [editYear, setEditYear] = useState(2026);
+  const [editAppCap, setEditAppCap] = useState(1500000);
+  const [editUnitCap, setEditUnitCap] = useState(350000);
+  const [editDevFee, setEditDevFee] = useState(15);
+  const [editBondCap, setEditBondCap] = useState(30);
+  const [editBoostRules, setEditBoostRules] = useState('');
+  const [editDeadlines, setEditDeadlines] = useState('');
+  const [editHighlightsText, setEditHighlightsText] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
+
+  const openProfileForReview = (p: any) => {
+    setReviewingProfile(p);
+    setEditStateName(p.state_name || '');
+    setEditYear(Number(p.qap_year) || 2026);
+    setEditAppCap(Number(p.per_applicant_cap) || 1500000);
+    setEditUnitCap(Number(p.per_unit_cost_cap) || 350000);
+    setEditDevFee(Number(p.dev_fee_cap_pct) || 15);
+    setEditBondCap(Number(p.bond_cap_pct) || 30);
+    setEditBoostRules(p.basis_boost_rules || '');
+    setEditDeadlines(p.deadlines_summary || '');
+    const hl = Array.isArray(p.scoring_highlights) ? p.scoring_highlights : [];
+    setEditHighlightsText(hl.join('\n'));
+  };
+
+  const handleSaveVerifiedQap = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewingProfile) return;
+    setSavingReview(true);
+    onError('');
+    try {
+      const res = await devosApi.updateStateQapProfile(reviewingProfile.id, {
+        stateName: editStateName.trim(),
+        qapYear: editYear,
+        perApplicantCap: editAppCap,
+        perUnitCostCap: editUnitCap,
+        devFeeCapPct: editDevFee,
+        bondCapPct: editBondCap,
+        basisBoostRules: editBoostRules.trim(),
+        deadlinesSummary: editDeadlines.trim(),
+        scoringHighlights: editHighlightsText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      });
+      setQapProfiles((prev) => prev.map((x) => (x.id === res.profile.id ? res.profile : x)));
+      setReviewingProfile(res.profile);
+      onStatus(`Verified & saved corrected ${res.profile.state_name} ${res.profile.qap_year} QAP rules to PostgreSQL.`);
+    } catch (err: any) {
+      onError(err.message || 'Failed to save QAP corrections');
+    } finally {
+      setSavingReview(false);
+    }
+  };
 
   // TAB 3: Multi-Funding Conflict Detector + Entitlement Log
   const [selectedSources, setSelectedSources] = useState<string[]>(['LIHTC_4', 'HOME', 'PBV']);
@@ -118,13 +176,18 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
     const file = e.target.files?.[0];
     if (!file) return;
     setQapFilename(file.name);
+    if (qapPdfUrl) URL.revokeObjectURL(qapPdfUrl);
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      setQapPdfUrl(URL.createObjectURL(file));
+    } else {
+      setQapPdfUrl(null);
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const raw = String(reader.result || '');
-      // Strip binary control chars if user uploads a raw PDF so readable text streams come through
       const readable = raw.replace(/[^\x20-\x7E\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').slice(0, 30000);
       setQapText(readable);
-      onStatus(`Loaded "${file.name}" (${readable.length.toLocaleString()} chars extracted). Click Analyze State QAP.`);
+      onStatus(`Loaded "${file.name}" into Side-by-Side PDF Viewer. Click Extract & Review Side-by-Side to verify every field.`);
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -143,12 +206,9 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
         qapText: qapText.trim(),
       });
       setQapProfiles((prev) => [res.profile, ...prev]);
-      setQapText('');
-      setQapFilename('');
+      openProfileForReview(res.profile);
       onStatus(
-        `Analyzed & saved ${res.profile.state_name} ${res.profile.qap_year} QAP profile in PostgreSQL${
-          res.usedOpenRouter ? ' (via OpenRouter ZDR Reasoning Lane)' : ' (deterministic parser)'
-        }.`
+        `Extracted ${res.profile.state_name} ${res.profile.qap_year} QAP — review and correct any field in the side-by-side panel below.`
       );
     } catch (err: any) {
       onError(err.message || 'Failed to analyze QAP');
@@ -429,10 +489,123 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
                 disabled={qapBusy}
                 className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
               >
-                {qapBusy ? 'Analyzing QAP…' : 'Analyze & Save State QAP Profile'}
+                {qapBusy ? 'Extracting QAP…' : 'Extract & Open Side-by-Side Reviewer'}
               </button>
             </div>
           </form>
+
+          {/* 2-COLUMN SIDE-BY-SIDE QAP PDF VIEWER + HUMAN-IN-THE-LOOP CORRECTION PANEL */}
+          {(qapPdfUrl || reviewingProfile) && (
+            <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl overflow-hidden shadow-2xl">
+              <div className="px-5 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10px] font-mono uppercase text-emerald-400">
+                    Dual-Panel Human-in-the-Loop QAP Verification
+                  </div>
+                  <div className="font-bold text-white text-sm">
+                    Side-by-Side PDF Viewer &amp; Editable Extracted QAP Rules
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReviewingProfile(null)}
+                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] cursor-pointer"
+                >
+                  Close Reviewer
+                </button>
+              </div>
+
+              <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
+                {/* LEFT PANEL: Live Source PDF Viewer */}
+                <div className="lg:col-span-6 bg-slate-950 p-4 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-white">Source Document: {qapFilename || reviewingProfile?.source_filename || 'Uploaded QAP'}</span>
+                    <label className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer">
+                      Load / Swap PDF
+                      <input type="file" accept=".pdf,.txt,.md" onChange={handleQapFileSelect} className="hidden" />
+                    </label>
+                  </div>
+                  {qapPdfUrl ? (
+                    <iframe
+                      title="QAP Source PDF Viewer"
+                      src={qapPdfUrl}
+                      className="w-full h-[520px] rounded-xl border border-slate-800 bg-slate-900"
+                    />
+                  ) : (
+                    <div className="h-[520px] rounded-xl border border-dashed border-slate-800 bg-slate-900/50 p-4 overflow-y-auto text-[11px] font-mono text-slate-300 whitespace-pre-wrap">
+                      {qapText || reviewingProfile?.raw_analysis_md || 'Upload a State QAP PDF above to inspect pages side-by-side while correcting extracted caps and scoring rules on the right.'}
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT PANEL: Editable Extracted Fields (Correct Any Misinformation) */}
+                <form onSubmit={handleSaveVerifiedQap} className="lg:col-span-6 p-5 space-y-3">
+                  <div className="text-[11px] text-slate-400">
+                    Compare the source PDF on the left against the extracted values below. Edit any misread cap, rule, or deadline before saving to PostgreSQL.
+                  </div>
+
+                  {reviewingProfile ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-slate-400 mb-1">State</label>
+                          <input value={editStateName} onChange={(e) => setEditStateName(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 mb-1">QAP Year</label>
+                          <input type="number" value={editYear} onChange={(e) => setEditYear(Number(e.target.value) || 2026)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 mb-1">9% Per-Applicant Cap ($)</label>
+                          <input type="number" step={50000} value={editAppCap} onChange={(e) => setEditAppCap(Number(e.target.value) || 0)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-emerald-300 font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 mb-1">Per-Unit Cost Cap ($)</label>
+                          <input type="number" step={5000} value={editUnitCap} onChange={(e) => setEditUnitCap(Number(e.target.value) || 0)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 mb-1">Developer Fee Cap (%)</label>
+                          <input type="number" step={0.5} value={editDevFee} onChange={(e) => setEditDevFee(Number(e.target.value) || 0)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 font-mono" />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 mb-1">State Bond Cap (% Basis)</label>
+                          <input type="number" step={1} value={editBondCap} onChange={(e) => setEditBondCap(Number(e.target.value) || 0)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-sky-300 font-mono" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-400 mb-1">130% Basis Boost Rules</label>
+                        <textarea rows={2} value={editBoostRules} onChange={(e) => setEditBoostRules(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 mb-1">Application Deadlines &amp; Windows</label>
+                        <textarea rows={2} value={editDeadlines} onChange={(e) => setEditDeadlines(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 mb-1">Scoring Highlights (One per line)</label>
+                        <textarea rows={4} value={editHighlightsText} onChange={(e) => setEditHighlightsText(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 font-mono text-[11px]" />
+                      </div>
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="submit"
+                          disabled={savingReview}
+                          className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          {savingReview ? 'Saving Corrections…' : 'Confirm & Save Verified QAP'}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-6 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 text-center">
+                      PDF loaded on the left! Click <strong className="text-emerald-300">Extract &amp; Open Side-by-Side Reviewer</strong> above (or click <strong className="text-white">Review / Edit</strong> on any saved QAP below) to populate editable fields here.
+                    </div>
+                  )}
+                </form>
+              </div>
+            </div>
+          )}
 
           {qapProfiles.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-400">
@@ -451,7 +624,16 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
                         </span>
                         <div className="font-bold text-white text-sm mt-1">{p.source_filename}</div>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-500">{String(p.created_at).slice(0, 10)}</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openProfileForReview(p)}
+                          className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold text-[10px] cursor-pointer"
+                        >
+                          Review / Edit
+                        </button>
+                        <span className="text-[10px] font-mono text-slate-500">{String(p.created_at).slice(0, 10)}</span>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
                       <div className="bg-slate-950 border border-slate-800 rounded-lg p-2">

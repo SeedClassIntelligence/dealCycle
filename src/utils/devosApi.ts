@@ -451,6 +451,24 @@ export const devosApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  updateStateQapProfile: (
+    profileId: string,
+    body: {
+      stateName?: string;
+      qapYear?: number;
+      perApplicantCap?: number;
+      perUnitCostCap?: number;
+      devFeeCapPct?: number;
+      bondCapPct?: number;
+      basisBoostRules?: string;
+      deadlinesSummary?: string;
+      scoringHighlights?: string[];
+    }
+  ) =>
+    apiFetch<{ profile: any }>(`/api/market-qap/qap-profiles/${profileId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
   checkFundingConflicts: (body: { sources: string[]; totalUnits: number; bondPct?: number; devFeePct?: number }) =>
     apiFetch<{ totalChecked: number; conflictCount: number; conflicts: any[] }>('/api/market-qap/conflicts', {
       method: 'POST',

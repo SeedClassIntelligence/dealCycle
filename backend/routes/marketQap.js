@@ -260,6 +260,54 @@ router.post('/qap-analyze', async (req, res, next) => {
   }
 });
 
+router.patch('/qap-profiles/:id', async (req, res, next) => {
+  try {
+    const {
+      stateName,
+      qapYear,
+      perApplicantCap,
+      perUnitCostCap,
+      devFeeCapPct,
+      bondCapPct,
+      basisBoostRules,
+      deadlinesSummary,
+      scoringHighlights,
+    } = req.body || {};
+
+    const { rows } = await query(
+      `UPDATE state_qap_profiles
+       SET state_name = COALESCE($1, state_name),
+           qap_year = COALESCE($2, qap_year),
+           per_applicant_cap = COALESCE($3, per_applicant_cap),
+           per_unit_cost_cap = COALESCE($4, per_unit_cost_cap),
+           dev_fee_cap_pct = COALESCE($5, dev_fee_cap_pct),
+           bond_cap_pct = COALESCE($6, bond_cap_pct),
+           basis_boost_rules = COALESCE($7, basis_boost_rules),
+           deadlines_summary = COALESCE($8, deadlines_summary),
+           scoring_highlights = COALESCE($9, scoring_highlights)
+       WHERE id = $10 AND organization_id = $11
+       RETURNING *`,
+      [
+        stateName ? String(stateName).trim() : null,
+        qapYear ? Number(qapYear) : null,
+        perApplicantCap !== undefined ? Number(perApplicantCap) : null,
+        perUnitCostCap !== undefined ? Number(perUnitCostCap) : null,
+        devFeeCapPct !== undefined ? Number(devFeeCapPct) : null,
+        bondCapPct !== undefined ? Number(bondCapPct) : null,
+        basisBoostRules !== undefined ? String(basisBoostRules).trim() : null,
+        deadlinesSummary !== undefined ? String(deadlinesSummary).trim() : null,
+        Array.isArray(scoringHighlights) ? JSON.stringify(scoringHighlights) : null,
+        req.params.id,
+        req.organizationId,
+      ]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'QAP profile not found' });
+    res.json({ profile: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── 3. Deterministic Multi-Funding Regulatory Conflict Detector ─
 router.post('/conflicts', (req, res) => {
   const sources = Array.isArray(req.body?.sources) ? req.body.sources.map((s) => String(s).toUpperCase()) : [];
