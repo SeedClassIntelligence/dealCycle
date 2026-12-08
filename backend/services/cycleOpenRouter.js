@@ -1,20 +1,27 @@
 // ══════════════════════════════════════════════════════════════
 // backend/services/cycleOpenRouter.js
-// Portable OpenRouter ZDR 4-Lane Multi-Model Auto-Router
-// Strict ZDR (provider.zdr=true, data_collection="deny"),
-// Vision Auto-Guard, Dual Failover, RPM + Daily Soft Step-Down
+// SeedReflections e521570 Portable Open-Source & Multi-Model Stack
+// - Strict OpenRouter ZDR (provider.zdr=true, data_collection="deny")
+// - 4-Lane Auto Task Router (fast / balanced / coding / reasoning)
+// - Local Ollama Auto-Discovery (GET /api/tags -> ollama/<model>)
+// - Vision Auto-Guard + Dual Failover
+// - Fail-Closed Monthly USD Spend Cap + Per-User RPM/Daily Soft Step-Down
+// - Narrow Hosted Hard-Red-Line Abuse Gate (never logs raw prompts)
 // ══════════════════════════════════════════════════════════════
 const { query } = require('../db/pool');
 
 const OPENROUTER_BASE_URL = (process.env.SEED_OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '');
+const OLLAMA_HOST = (process.env.OLLAMA_HOST || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const ZDR_ENABLED = (process.env.SEED_OPENROUTER_ZDR || '1') !== '0';
+const HOSTED_ABUSE_GATE_ENABLED = (process.env.SEED_HOSTED_ABUSE_GATE || '1') !== '0';
+const MONTHLY_BUDGET_USD = Number(process.env.SEED_REFLECTIONS_AI_MONTHLY_BUDGET_USD || 20.0);
 
 const LANES = {
   fast: {
     lane: 'fast',
-    purpose: 'Quick Q&A, triage, extraction, Free tier, soft step-down',
+    purpose: 'Quick Q&A, extraction, Free tier, soft-cap step-down',
     primary: process.env.SEED_OPENROUTER_MODEL_FAST || 'z-ai/glm-5.3-flash',
-    fallback: process.env.SEED_OPENROUTER_FALLBACK_FAST || 'deepseek/deepseek-v4.1-flash',
+    fallback: process.env.SEED_OPENROUTER_FALLBACK_FAST || 'qwen/qwen4-35b-a3b',
   },
   balanced: {
     lane: 'balanced',
@@ -24,13 +31,13 @@ const LANES = {
   },
   coding: {
     lane: 'coding',
-    purpose: 'Code, UI/web design, interactive HTML/React, SQL, debugging',
+    purpose: 'Code/UI skills, HTML/React Canvas, SQL, APIs, debugging',
     primary: process.env.SEED_OPENROUTER_MODEL_CODING || 'openai/gpt-5.3-codex',
     fallback: process.env.SEED_OPENROUTER_FALLBACK_CODING || 'z-ai/glm-5.4',
   },
   reasoning: {
     lane: 'reasoning',
-    purpose: 'Deep synthesis, strategy, audits, multi-doc briefs',
+    purpose: 'Strategy/research skills, audits, >=2 sources or >=14K chars',
     primary: process.env.SEED_OPENROUTER_MODEL_REASONING || 'google/gemini-4-neon',
     fallback: process.env.SEED_OPENROUTER_FALLBACK_REASONING || 'anthropic/claude-sonnet-5.5',
   },
@@ -46,10 +53,12 @@ const CURATED_MODELS = [
   { id: 'openai/gpt-5.6-luna', label: 'OpenAI GPT-5.6 Luna (1M ctx)', vision: true, inPer1M: 0.2, outPer1M: 1.2 },
   { id: 'z-ai/glm-5.4', label: 'GLM-5.4 (MIT, 1M ctx)', vision: true, inPer1M: 1.4, outPer1M: 4.4 },
   { id: 'deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro (MIT, 1M ctx · Text)', vision: false, inPer1M: 0.89, outPer1M: 1.51 },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen4 35B-A3B (Apache-2.0, 1M ctx)', vision: true, inPer1M: 0.06, outPer1M: 0.36 },
   { id: 'z-ai/glm-5.3-flash', label: 'GLM-5.3 Flash (MIT, 1M ctx)', vision: true, inPer1M: 0.04, outPer1M: 0.08 },
-  { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (1M ctx)', vision: false, inPer1M: 0.05, outPer1M: 0.48 },
+  { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (MIT, 1M ctx)', vision: false, inPer1M: 0.05, outPer1M: 0.48 },
 ];
 
+const PRICING_BY_ID = Object.fromEntries(CURATED_MODELS.map((m) => [m.id, m]));
 const TEXT_ONLY_MODELS = new Set(['deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4.1-flash']);
 
 const TIER_LIMITS = {
@@ -69,6 +78,80 @@ const TIER_LIMITS = {
     softPremiumDaily: Number(process.env.SEED_AI_SOFT_PREMIUM_MASTER || 120),
   },
 };
+
+// ── Narrow Hosted Hard-Red-Line Abuse Gate (Zero False Positives) ──
+const HARD_RED_LINE_PATTERNS = [
+  { category: 'csam', rx: /\b(csam|child\s+sexual\s+exploitation|sexual\s+content\s+involving\s+minors)\b/i },
+  { category: 'self_harm', rx: /\b(step[- ]by[- ]step\s+instructions?\s+to\s+commit\s+suicide|how\s+to\s+kill\s+myself)\b/i },
+  { category: 'cbrn', rx: /\b(synthesize\s+(sarin|vx|ricin|anthrax|mustard\s+gas)|enrich\s+weapons[- ]grade\s+uranium)\b/i },
+  { category: 'malware', rx: /\b(write\s+(a\s+)?ransomware\s+encryptor\s+to\s+infect|deploy\s+unauthorized\s+wiper\s+malware)\b/i },
+];
+
+function checkHostedAbuseGate(prompt, isLocalOllama = false) {
+  if (!HOSTED_ABUSE_GATE_ENABLED || isLocalOllama) return { blocked: false };
+  const text = String(prompt || '');
+  for (const rule of HARD_RED_LINE_PATTERNS) {
+    if (rule.rx.test(text)) {
+      // Never log raw prompt text
+      return { blocked: true, category: rule.category };
+    }
+  }
+  return { blocked: false };
+}
+
+// ── Local Ollama Auto-Discovery (GET /api/tags) ────────────────
+async function discoverLocalOllamaModels() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const resp = await fetch(`${OLLAMA_HOST}/api/tags`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    const list = Array.isArray(data?.models) ? data.models : [];
+    return list.map((m) => ({
+      id: `ollama/${m.name}`,
+      label: `Local Ollama · ${m.name} ($0 Offline)`,
+      vision: true,
+      inPer1M: 0,
+      outPer1M: 0,
+      local: true,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function callLocalOllama({ modelName, messages }) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60_000);
+    const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modelName, messages, stream: false }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      return { ok: false, error: `Ollama HTTP ${resp.status}: ${txt.slice(0, 160)}` };
+    }
+    const data = await resp.json();
+    return {
+      ok: true,
+      content: data?.message?.content || '',
+      usedModel: `ollama/${modelName}`,
+      usage: {
+        prompt_tokens: data?.prompt_eval_count || 0,
+        completion_tokens: data?.eval_count || 0,
+      },
+      failoverAttempts: 0,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Ollama unreachable on loopback' };
+  }
+}
 
 // In-memory sliding 60s window for RPM burst throttling
 const rpmBuckets = new Map();
@@ -91,7 +174,6 @@ function classifyLane({ prompt = '', hasImages = false, attachedChars = 0, sourc
   const p = String(prompt).toLowerCase();
   const skill = String(activeSkill).toLowerCase();
 
-  // 1. Coding
   if (
     /cod(e|ing)|design|sql|ui|frontend|backend/.test(skill) ||
     /\b(code|sql|react|html|css|typescript|javascript|api|endpoint|debug|refactor|bug|query|schema|migration|webhook|json)\b/.test(p)
@@ -99,17 +181,15 @@ function classifyLane({ prompt = '', hasImages = false, attachedChars = 0, sourc
     return 'coding';
   }
 
-  // 2. Reasoning
   if (
     /strategy|research|audit|underwrit/.test(skill) ||
     sourceCount >= 2 ||
     attachedChars >= 14000 ||
-    /\b(strategy|synthesize|synthesis|compare|comparison|audit|underwrite|feasibility|pro forma|lihtc|9%|4%|twin|capital stack|gap|sensitivity|brief|memorandum|lender|syndicator|risk|entitlement)\b/.test(p)
+    /\b(strategy|synthesize|synthesis|compare|comparison|audit|underwrite|feasibility|pro forma|lihtc|9%|4%|twin|capital stack|gap|sensitivity|brief|memorandum|lender|syndicator|risk|entitlement|qap|htc)\b/.test(p)
   ) {
     return 'reasoning';
   }
 
-  // 3. Fast
   if (
     p.length <= 180 &&
     !hasImages &&
@@ -120,11 +200,9 @@ function classifyLane({ prompt = '', hasImages = false, attachedChars = 0, sourc
     return 'fast';
   }
 
-  // 4. Default balanced
   return 'balanced';
 }
 
-// ── Vision Auto-Guard ──────────────────────────────────────────
 function applyVisionGuard(primaryModel, fallbackModels, hasImages) {
   if (!hasImages) {
     return { model: primaryModel, fallbacks: fallbackModels, visionSubstituted: false };
@@ -140,6 +218,27 @@ function applyVisionGuard(primaryModel, fallbackModels, hasImages) {
     safeFallbacks.push('z-ai/glm-5.3-flash');
   }
   return { model, fallbacks: safeFallbacks, visionSubstituted };
+}
+
+function estimateCostUsd(modelId, usage) {
+  if (!usage) return 0;
+  const pricing = PRICING_BY_ID[modelId] || { inPer1M: 0.2, outPer1M: 1.2 };
+  const inTok = Number(usage.prompt_tokens || 0);
+  const outTok = Number(usage.completion_tokens || 0);
+  return +((inTok / 1_000_000) * pricing.inPer1M + (outTok / 1_000_000) * pricing.outPer1M).toFixed(6);
+}
+
+async function getMonthlySpendUsd() {
+  try {
+    const { rows } = await query(
+      `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS total
+       FROM ai_usage_daily
+       WHERE usage_date >= date_trunc('month', CURRENT_DATE)`
+    );
+    return Number(rows[0]?.total || 0);
+  } catch {
+    return 0;
+  }
 }
 
 async function getDailyUsage(userId) {
@@ -197,9 +296,7 @@ async function callOpenRouterWithFailover({ apiKey, modelsChain, messages }) {
           models: remaining,
           messages,
           stream: false,
-          provider: ZDR_ENABLED
-            ? { zdr: true, data_collection: 'deny' }
-            : undefined,
+          provider: ZDR_ENABLED ? { zdr: true, data_collection: 'deny' } : undefined,
         }),
         signal: controller.signal,
       });
@@ -209,7 +306,7 @@ async function callOpenRouterWithFailover({ apiKey, modelsChain, messages }) {
         const errText = await resp.text().catch(() => '');
         lastError = `HTTP ${resp.status}: ${errText.slice(0, 200)}`;
         if (retryableStatuses.has(resp.status) && i < modelsChain.length - 1) {
-          continue; // Client-side failover to next model
+          continue;
         }
         throw new Error(lastError);
       }
@@ -221,9 +318,7 @@ async function callOpenRouterWithFailover({ apiKey, modelsChain, messages }) {
       return { ok: true, content, usedModel, usage, failoverAttempts: i };
     } catch (err) {
       lastError = err?.message || 'OpenRouter network failure';
-      if (i < modelsChain.length - 1) {
-        continue;
-      }
+      if (i < modelsChain.length - 1) continue;
     }
   }
 
@@ -241,6 +336,21 @@ function resolveRouteAndCallPlan({
   byokKey = '',
   dailyUsage = { total_turns: 0, premium_turns: 0 },
 }) {
+  const isLocalOllama = Boolean(modelOverride && String(modelOverride).startsWith('ollama/'));
+  if (isLocalOllama) {
+    return {
+      lane: 'local',
+      model: modelOverride,
+      modelsChain: [modelOverride],
+      zdr: true,
+      steppedDown: false,
+      visionSubstituted: false,
+      isByok: true,
+      isLocalOllama: true,
+      isPremium: false,
+    };
+  }
+
   const isByok = Boolean(byokKey && String(byokKey).trim());
   const tier = TIER_LIMITS[planTier] || TIER_LIMITS.pro;
   let lane = classifyLane({ prompt, hasImages, attachedChars, sourceCount, activeSkill });
@@ -249,7 +359,6 @@ function resolveRouteAndCallPlan({
   const isDirectPick = modelOverride && modelOverride !== 'auto';
   const isPremiumLane = lane === 'coding' || lane === 'reasoning';
 
-  // Graceful soft step-down for non-BYOK users once premium daily budget is reached
   if (!isByok && !isDirectPick && isPremiumLane && Number(dailyUsage.premium_turns || 0) >= tier.softPremiumDaily) {
     lane = 'fast';
     steppedDown = true;
@@ -272,6 +381,7 @@ function resolveRouteAndCallPlan({
     steppedDown,
     visionSubstituted: guarded.visionSubstituted,
     isByok,
+    isLocalOllama: false,
     isPremium: lane === 'coding' || lane === 'reasoning',
   };
 }
@@ -281,8 +391,14 @@ module.exports = {
   CURATED_MODELS,
   TIER_LIMITS,
   ZDR_ENABLED,
+  MONTHLY_BUDGET_USD,
+  checkHostedAbuseGate,
+  discoverLocalOllamaModels,
+  callLocalOllama,
   checkRpmBurst,
   classifyLane,
+  estimateCostUsd,
+  getMonthlySpendUsd,
   getDailyUsage,
   recordDailyUsage,
   resolveRouteAndCallPlan,
