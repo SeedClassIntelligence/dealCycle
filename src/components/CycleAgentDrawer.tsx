@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Sparkles, X, Send, ArrowRight, ShieldCheck, Volume2 } from 'lucide-react';
 import { ActiveView } from './Navigation';
 import { devosApi, getStoredToken } from '../utils/devosApi';
+import { speakCycleText } from '../utils/cycleAudioGuide';
 
 interface CycleMessage {
   id: string;
@@ -316,6 +317,16 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
                 >
                   {m.text}
                 </div>
+                {m.role === 'cycle' && (
+                  <button
+                    type="button"
+                    onClick={() => speakCycleText(m.text)}
+                    className="mt-1 text-[10px] text-slate-400 hover:text-emerald-300 inline-flex items-center gap-1 cursor-pointer"
+                    title="Read this response aloud"
+                  >
+                    <Volume2 className="w-3 h-3" /> Read Aloud
+                  </button>
+                )}
                 {m.routing && (
                   <div className="mt-1 text-[9px] font-mono text-slate-500 flex items-center gap-1.5">
                     <span className="text-emerald-400/90">

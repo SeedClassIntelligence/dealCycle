@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
 import { devosApi } from '../utils/devosApi';
+import { announceTabGuide } from '../utils/cycleAudioGuide';
 import { FeasibilityCashFlowHtcTab } from './FeasibilityCashFlowHtcTab';
 
 export interface FeasibilityInputs {
@@ -739,7 +740,10 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id as any)}
+            onClick={() => {
+              setTab(id as any);
+              announceTabGuide(`feasibility:${id}`);
+            }}
             className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
               tab === id
                 ? 'bg-emerald-400 text-slate-950'

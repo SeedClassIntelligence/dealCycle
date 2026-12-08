@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
+import { CycleAudioBar } from './CycleAudioBar';
 
 export type ActiveView =
   | 'funnel'
@@ -414,13 +415,16 @@ export const Navigation: React.FC<NavigationProps> = ({
             />
           </div>
 
-          <button
-            onClick={onOpenNewDealModal}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
-          >
+          <div className="flex items-center gap-2 shrink-0">
+            <CycleAudioBar activeView={activeView} />
+            <button
+              onClick={onOpenNewDealModal}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
+            >
             <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>New Deal</span>
-          </button>
+              <span>New Deal</span>
+            </button>
+          </div>
         </div>
       </header>
     </>

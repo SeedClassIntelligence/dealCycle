@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
+import { announceTabGuide } from '../utils/cycleAudioGuide';
 import { InfoTooltip } from './InfoTooltip';
 
 interface Props {
@@ -455,7 +456,10 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
-            onClick={() => setSubTab(id as any)}
+            onClick={() => {
+              setSubTab(id as any);
+              announceTabGuide(`automations:${id}`);
+            }}
             className={`px-3.5 py-2 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
               subTab === id
                 ? 'bg-emerald-400 text-slate-950'
