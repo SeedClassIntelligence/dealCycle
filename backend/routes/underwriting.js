@@ -45,6 +45,53 @@ router.post('/parcel-lookup', requirePermission('underwriting:read'), async (req
   }
 });
 
+// Pro Forma Version History (Save & Compare v1 vs v2) — mounted BEFORE /:id
+router.get('/versions', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, project_name, version_label, inputs_json, results_json, provenance_json, notes, created_by, created_at
+       FROM feasibility_versions
+       WHERE organization_id = $1
+       ORDER BY created_at DESC
+       LIMIT 40`,
+      [req.organizationId]
+    );
+    res.json({ versions: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/versions', async (req, res, next) => {
+  try {
+    const { projectName, versionLabel, inputs, results, provenance, notes } = req.body || {};
+    if (!versionLabel || !inputs || !results) {
+      return res.status(400).json({ error: 'versionLabel, inputs, and results are required.' });
+    }
+    const id = `ver_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const { rows } = await query(
+      `INSERT INTO feasibility_versions (
+         id, organization_id, project_name, version_label, inputs_json, results_json, provenance_json, notes, created_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING *`,
+      [
+        id,
+        req.organizationId,
+        String(projectName || 'Active Feasibility Model').trim(),
+        String(versionLabel).trim(),
+        inputs,
+        results,
+        provenance || {},
+        notes ? String(notes).trim() : null,
+        req.user?.email || 'workspace-user',
+      ]
+    );
+    res.status(201).json({ version: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/:id', requirePermission('underwriting:read'), async (req, res, next) => {
   try {
     const data = await uwRepo.getUnderwritingModelById(req.params.id, req.organizationId);
@@ -202,53 +249,6 @@ router.post('/generate-rendering', async (req, res, next) => {
       providerHint:
         'Live image generation is ready — add GEMINI_API_KEY or OPENAI_API_KEY to backend/.env (managed centrally by Master Admin) to render directly in-app. Until then, copy the engineered architectural prompt below.',
     });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Pro Forma Version History (Save & Compare v1 vs v2)
-router.get('/versions', async (req, res, next) => {
-  try {
-    const { rows } = await query(
-      `SELECT id, project_name, version_label, inputs_json, results_json, provenance_json, notes, created_by, created_at
-       FROM feasibility_versions
-       WHERE organization_id = $1
-       ORDER BY created_at DESC
-       LIMIT 40`,
-      [req.organizationId]
-    );
-    res.json({ versions: rows });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post('/versions', async (req, res, next) => {
-  try {
-    const { projectName, versionLabel, inputs, results, provenance, notes } = req.body || {};
-    if (!versionLabel || !inputs || !results) {
-      return res.status(400).json({ error: 'versionLabel, inputs, and results are required.' });
-    }
-    const id = `ver_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const { rows } = await query(
-      `INSERT INTO feasibility_versions (
-         id, organization_id, project_name, version_label, inputs_json, results_json, provenance_json, notes, created_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING *`,
-      [
-        id,
-        req.organizationId,
-        String(projectName || 'Active Feasibility Model').trim(),
-        String(versionLabel).trim(),
-        inputs,
-        results,
-        provenance || {},
-        notes ? String(notes).trim() : null,
-        req.user?.email || 'workspace-user',
-      ]
-    );
-    res.status(201).json({ version: rows[0] });
   } catch (err) {
     next(err);
   }
