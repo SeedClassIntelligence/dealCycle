@@ -399,7 +399,7 @@ router.post('/conflicts', (req, res) => {
 router.get('/historical-benchmarks', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT id, name, location, units, budget, status
+      `SELECT id, name, units, budget, status
        FROM projects
        WHERE organization_id = $1 AND units > 0 AND budget > 0
        ORDER BY created_at DESC
@@ -420,7 +420,6 @@ router.get('/historical-benchmarks', async (req, res, next) => {
       projects: rows.map((r) => ({
         id: r.id,
         name: r.name,
-        location: r.location,
         units: Number(r.units),
         budget: Number(r.budget),
         costPerUnit: Math.round(Number(r.budget) / Math.max(1, Number(r.units))),
