@@ -27,6 +27,7 @@ import {
   Zap,
   Globe,
   HelpCircle,
+  Camera,
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
@@ -39,6 +40,7 @@ export type ActiveView =
   | 'pipeline'
   | 'feasibility'
   | 'market_qap'
+  | 'renderings'
   | 'relationships'
   | 'institutional_memory'
   | 'exec_project'
@@ -91,6 +93,11 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     label: 'Market & QAP Intelligence',
     badge: 'Demographics & QAP',
     help: 'Live US Census ACS tract demographics, HUD AMI rent discounts, lease-up absorption, Property Management PUPM sign-off, upload-any-state QAP analyzer, and multi-funding regulatory conflict checks.',
+  },
+  renderings: {
+    label: 'Renderings & Site Plans Studio',
+    badge: 'Cycle Vision',
+    help: 'Upload 2D site plans, blueprints, or elevations and generate multi-angle architectural renderings (aerial, street frontage, courtyard day/dusk, clubhouse, elevations) for city council & investor decks.',
   },
   relationships: {
     label: 'Partners & Relationship Intelligence',
@@ -223,6 +230,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         { id: 'pipeline', label: 'Deal Pipeline', icon: Layers },
         { id: 'feasibility', label: 'Feasibility Studio', icon: Calculator, accent: 'text-emerald-400' },
         { id: 'market_qap', label: 'Market & QAP Intel', icon: Globe, accent: 'text-emerald-400' },
+        { id: 'renderings', label: 'Renderings & Site Plans', icon: Camera, accent: 'text-emerald-400' },
         { id: 'relationships', label: 'Partners & CRM', icon: Handshake },
         { id: 'institutional_memory', label: 'Post-Mortem Memory', icon: Archive },
       ],

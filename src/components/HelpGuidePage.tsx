@@ -22,6 +22,7 @@ import {
   Scale,
   Layers,
   GitBranch,
+  Camera,
 } from 'lucide-react';
 import type { ActiveView } from './Navigation';
 import { BRAND } from '../config/brandConfig';
@@ -107,6 +108,21 @@ const GUIDE_CARDS: GuideCard[] = [
       'Tab 3: Toggle funding sources (HOME, CDBG, HTC, PBV, Bonds) to flag Davis-Bacon, IRC §50(c), and bond-cap conflicts automatically.',
     ],
     keywords: 'census demographics market lease up pupm qap pdf upload state conflict davis bacon',
+  },
+  {
+    id: 'renderings',
+    view: 'renderings',
+    title: 'Renderings & Site Plans Studio (Cycle Vision)',
+    stage: 'Architecture & Design',
+    roles: ['DEVELOPER', 'PARTNER', 'LENDER'],
+    icon: Camera,
+    summary: 'Dedicated architectural studio to upload 2D site plans, blueprints, or elevations and generate multi-angle renderings (aerial, street frontage, courtyard day/dusk, clubhouse).',
+    steps: [
+      'Upload your 2D site plan, CAD export, or architectural elevation in Step 1.',
+      'Select any of the 7 camera angles and your exterior material palette in Step 2.',
+      'Click "Generate" for a single angle or "Generate 4-Angle Presentation Pack" for city council and investor decks.',
+    ],
+    keywords: 'renderings blueprint schematic site plan elevation camera angle aerial courtyard architecture vision',
   },
   {
     id: 'automations_esign',

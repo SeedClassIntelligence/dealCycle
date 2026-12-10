@@ -77,6 +77,18 @@ export const CYCLE_AUDIO_GUIDES: Record<ActiveView, PageAudioGuide> = {
     script:
       'You are in Market and QAP Intelligence, your pre-development research hub with three tabs. Tab 1 runs live US Census ACS tract demographics by street address, compares AMI rent caps to local median rent, estimates lease-up absorption, and tracks Property Management OpEx validation. Tab 2 lets you upload any state QAP PDF into a side-by-side PDF viewer and editable correction panel so you can verify caps and deadlines before saving to PostgreSQL. Tab 3 checks multi-funding regulatory conflicts like Davis-Bacon and bond caps, and tracks your city entitlement history.',
   },
+  renderings: {
+    title: 'Renderings & Site Plans Studio (Cycle Vision)',
+    duration: '~25s',
+    flowFrom: 'Pre-Development Architecture & Feasibility',
+    flowTo: 'City Council Presentations, Syndicator Decks & Vault',
+    sections: [
+      { name: 'Step 1: Blueprint / Schematic Upload', whatItDoes: 'Upload 2D site plans, CAD exports, floor plans, or architectural elevations.' },
+      { name: 'Step 2: Multi-Angle Cycle Vision Generator', whatItDoes: 'Pick any of 7 camera angles or generate a 4-angle presentation pack with custom exterior materials.' },
+    ],
+    script:
+      'Welcome to the Renderings and Site Plans Studio. Upload your 2D site plan, blueprint, or elevation on the left, then pick any of the seven camera angles on the right — including Site Aerial, Street Frontage, Courtyard Daytime, Courtyard Dusk, Clubhouse, or Building Elevation — and generate renderings for your architectural board gallery below.',
+  },
   relationships: {
     title: 'Partners & Relationship Intelligence',
     duration: '~25s',
