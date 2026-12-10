@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Building2, ShieldCheck, PenTool, RotateCcw, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
+import { BRAND } from '../config/brandConfig';
 
 interface Props {
   envelopeId: string;
@@ -21,7 +22,7 @@ function openExecutedCertificate(sig: any) {
   .mono{font-family:monospace;font-size:11px;word-break:break-all;color:#334155;}
   </style></head><body>
   <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:14px;">
-    <div><div style="font-weight:800;font-size:18px;">DealCycle (dealcycle.co)</div><div style="font-size:12px;color:#475569;">Executed Agreement &amp; Cryptographic E-Signature Certificate</div></div>
+    <div><div style="font-weight:800;font-size:18px;">${BRAND.fullName} (${BRAND.domain})</div><div style="font-size:12px;color:#475569;">Executed Agreement &amp; Cryptographic E-Signature Certificate</div></div>
     <span class="badge">Executed &amp; Sealed</span>
   </div>
   <h2 style="margin-top:22px;margin-bottom:4px;">${sig.document_title}</h2>
@@ -157,7 +158,7 @@ export const PartnerSignPortal: React.FC<Props> = ({ envelopeId }) => {
             </div>
             <div>
               <div className="font-bold text-white text-sm leading-tight">
-                DealCycle <span className="text-emerald-400 font-mono text-[10px]">E-SIGN</span>
+                {BRAND.fullName} <span className="text-emerald-400 font-mono text-[10px]">E-SIGN</span>
               </div>
               <div className="text-[10px] text-slate-400">Partner Agreement &amp; Accountability Portal</div>
             </div>

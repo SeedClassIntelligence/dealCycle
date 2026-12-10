@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Lock, Mail, Eye, EyeOff, ShieldCheck, Send, CheckCircle2 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
+import { BRAND } from '../config/brandConfig';
 
 // SHA-256 digest of the default private preview passcode (normalized uppercase, hyphens/spaces ignored).
 // Server-side SITE_ACCESS_PASSCODE in backend/.env takes precedence whenever API is reachable.
@@ -98,13 +99,13 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
             <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <Building2 className="w-4 h-4" />
             </div>
-            <span className="font-bold text-white text-base tracking-tight">DealCycle</span>
+            <span className="font-bold text-white text-base tracking-tight">{BRAND.fullName}</span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              .co
+              {BRAND.badge}
             </span>
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] font-mono uppercase tracking-wider">
-            <Lock className="w-3 h-3" /> Private Partner Preview
+            <Lock className="w-3 h-3" /> {BRAND.singleTenant ? 'Private Single-Tenant Workspace' : 'Private Partner Preview'}
           </div>
         </div>
 
@@ -113,8 +114,13 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-white">Enter Access Passcode</h1>
             <p className="text-xs text-slate-400 leading-relaxed">
-              DealCycle is currently private for authorized development partners, lenders, and advisors. Enter your passcode below to unlock the platform.
+              {BRAND.fullName} is private for authorized development team members, partners, lenders, and advisors. Enter your passcode below to unlock the platform.
             </p>
+            {BRAND.singleTenant && (
+              <p className="text-[10px] font-mono text-emerald-400/80 pt-1">
+                {BRAND.licenseNotice}
+              </p>
+            )}
           </div>
 
           <form onSubmit={handleUnlock} className="space-y-3.5 text-xs">

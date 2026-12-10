@@ -30,6 +30,7 @@ import {
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
 import { CycleAudioBar } from './CycleAudioBar';
+import { BRAND } from '../config/brandConfig';
 
 export type ActiveView =
   | 'funnel'
@@ -192,8 +193,8 @@ export const Navigation: React.FC<NavigationProps> = ({
     setMobileMenuOpen(false);
   };
 
-  // Master Admin (God View) always accessible for platform administration
-  const canViewMasterAdmin = true;
+  // Master Admin (God View) is disabled in Single-Tenant private client editions (prevents org resale/creation)
+  const canViewMasterAdmin = !BRAND.singleTenant;
 
   const navGroups: {
     heading: string;
@@ -202,9 +203,9 @@ export const Navigation: React.FC<NavigationProps> = ({
   }[] = [
     {
       heading: 'Command & Portfolio',
-      help: 'Start in the DealCycle Funnel to walk step-by-step through the full lifecycle (Developer or Lender view), or open Portfolio for an executive rollup of active projects.',
+      help: `Start in the ${BRAND.funnelLabel} to walk step-by-step through the full lifecycle (Developer or Lender view), or open Portfolio for an executive rollup of active projects.`,
       items: [
-        { id: 'funnel', label: 'DealCycle Funnel', icon: GitBranch, accent: 'text-emerald-400' },
+        { id: 'funnel', label: BRAND.funnelLabel, icon: GitBranch, accent: 'text-emerald-400' },
         { id: 'exec_portfolio', label: 'Portfolio', icon: PieChart, accent: 'text-emerald-400' },
       ],
     },
@@ -270,14 +271,14 @@ export const Navigation: React.FC<NavigationProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold tracking-tight text-white leading-tight">
-                DealCycle
+                {BRAND.name}
               </span>
               <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                .co
+                {BRAND.badge}
               </span>
             </div>
             <span className="text-[9px] text-slate-400 tracking-wider uppercase font-medium block">
-              Development OS
+              {BRAND.tagline}
             </span>
           </div>
         </button>

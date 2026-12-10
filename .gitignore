@@ -5,9 +5,12 @@ backend/logs/
 backend/storage/
 build/
 dist/
+dist-kgdg/
 coverage/
 .DS_Store
 *.log
 .env*
 !.env.example
+!.env.kgdg
 !backend/.env.example
+!backend/.env.kgdg.example

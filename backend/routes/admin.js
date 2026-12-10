@@ -10,6 +10,18 @@ const invitationsRepo = require('../db/repositories/invitations.repo');
 const { adminOnly } = require('../middleware/auth');
 const { query } = require('../db/pool');
 
+const isSingleTenantMode = () =>
+  ['1', 'true', 'yes'].includes(String(process.env.SINGLE_TENANT_MODE || '').trim().toLowerCase());
+
+function blockMultiTenantInSingleTenant(req, res, next) {
+  if (isSingleTenantMode()) {
+    return res.status(403).json({
+      error: 'Single-Tenant Private License: Multi-tenant organization management and resale are disabled on this instance.',
+    });
+  }
+  return next();
+}
+
 function adminOrOrgAdmin(req, res, next) {
   const perms = req.authorization?.permissions || [];
   if (perms.includes('platform:admin:stats') || perms.includes('org:admin:manage')) {
@@ -19,7 +31,7 @@ function adminOrOrgAdmin(req, res, next) {
 }
 
 // Platform overview stats
-router.get('/stats', adminOnly, async (req, res, next) => {
+router.get('/stats', blockMultiTenantInSingleTenant, adminOnly, async (req, res, next) => {
   try {
     const stats = await adminRepo.getStats();
     res.json(stats);
@@ -29,7 +41,7 @@ router.get('/stats', adminOnly, async (req, res, next) => {
 });
 
 // All organizations
-router.get('/orgs', adminOnly, async (req, res, next) => {
+router.get('/orgs', blockMultiTenantInSingleTenant, adminOnly, async (req, res, next) => {
   try {
     const orgs = await adminRepo.getOrganizations();
     res.json(orgs);
@@ -38,7 +50,7 @@ router.get('/orgs', adminOnly, async (req, res, next) => {
   }
 });
 
-router.get('/orgs/:id', adminOnly, async (req, res, next) => {
+router.get('/orgs/:id', blockMultiTenantInSingleTenant, adminOnly, async (req, res, next) => {
   try {
     const org = await adminRepo.getOrgById(req.params.id);
     if (!org) return res.status(404).json({ error: 'Not found' });

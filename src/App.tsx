@@ -24,6 +24,7 @@ import { FeedbackWidget } from './components/FeedbackWidget';
 import { PartnerSignPortal } from './components/PartnerSignPortal';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
+import { BRAND } from './config/brandConfig';
 import { calculateTotalUses } from './utils/underwritingCalculators';
 import { loadTenantCriteria, saveTenantCriteria, TenantCriteria } from './utils/tenantCriteria';
 import {
@@ -117,7 +118,9 @@ export default function App() {
   const [viewHistory, setViewHistory] = useState<ActiveView[]>([]);
   const [isNewDealModalOpen, setIsNewDealModalOpen] = useState(false);
   const [showPublicIntake, setShowPublicIntake] = useState(hasPublicIntakeParam);
-  const [showLanding, setShowLanding] = useState(!hasInviteParam && !hasPublicIntakeParam && !getStoredToken());
+  const [showLanding, setShowLanding] = useState(
+    !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !getStoredToken()
+  );
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   // In OPEN_ACCESS_MODE, silently connect to the live preview session if available (zero login prompt)
@@ -138,16 +141,17 @@ export default function App() {
   const selectedDeal = deals.find((d) => d.id === selectedDealId) || null;
 
   const navigateTo = (nextView: ActiveView) => {
+    const safeView: ActiveView = BRAND.singleTenant && nextView === 'admin_super' ? 'admin_team' : nextView;
     setSelectedDealId(null);
     setActiveViewState((current) => {
-      if (current === nextView) return current;
+      if (current === safeView) return current;
       setViewHistory((hist) => [...hist.slice(-19), current]);
       try {
-        window.history.pushState({ view: nextView }, '');
+        window.history.pushState({ view: safeView }, '');
       } catch {
         // ignore
       }
-      return nextView;
+      return safeView;
     });
   };
 
