@@ -49,6 +49,21 @@ export function clearAuthSession() {
   }
 }
 
+const CONFIGURED_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+
+function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  if (!CONFIGURED_API_BASE) return path;
+  // On localhost or trycloudflare quick tunnels, keep relative /api so Vite's local proxy handles it
+  if (typeof window !== 'undefined') {
+    const h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.trycloudflare.com')) {
+      return path;
+    }
+  }
+  return `${CONFIGURED_API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -59,7 +74,7 @@ async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promi
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(resolveApiUrl(path), { ...options, headers });
   const text = await res.text();
   let data: any = null;
   try {
