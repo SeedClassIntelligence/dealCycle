@@ -207,4 +207,54 @@ router.post('/sign/:id', async (req, res, next) => {
   }
 });
 
+// ── Automated Inbound Email Capture (Cloudflare Email Worker -> deal-<projectId>@inbound.*) ──
+router.post('/inbound-email', async (req, res, next) => {
+  try {
+    const configuredSecret = (process.env.INBOUND_EMAIL_SECRET || '').trim();
+    if (configuredSecret) {
+      const provided = String(req.headers['x-inbound-email-secret'] || '').trim();
+      if (provided !== configuredSecret) {
+        return res.status(401).json({ error: 'Invalid inbound email secret.' });
+      }
+    }
+    const { to, from, subject, text, projectId: explicitProjectId } = req.body || {};
+    let projectId = explicitProjectId ? String(explicitProjectId).trim() : '';
+    if (!projectId && to) {
+      const m = String(to).match(/deal-([a-zA-Z0-9_-]+)@/i);
+      if (m) projectId = m[1];
+    }
+    if (!projectId) {
+      return res.status(400).json({ error: 'Could not extract projectId from recipient address (expected deal-<projectId>@inbound.*).' });
+    }
+
+    const projCheck = await query('SELECT id, organization_id FROM projects WHERE id = $1', [projectId]);
+    if (projCheck.rows.length === 0) {
+      return res.status(404).json({ error: `Project ${projectId} not found.` });
+    }
+    const orgId = projCheck.rows[0].organization_id;
+    const messagesRepo = require('../db/repositories/messages.repo');
+    const existing = await messagesRepo.getChannels(projectId, orgId);
+    let ch = existing.find((c) => String(c.name || '').toLowerCase() === 'email-inbox') || existing[0];
+    if (!ch) {
+      ch = await messagesRepo.createChannel({
+        projectId,
+        name: 'email-inbox',
+        desc: 'Automated BCC / Forwarded deal emails',
+      });
+    }
+
+    const sender = String(from || 'External Email').trim();
+    const subj = String(subject || '(No Subject)').trim();
+    const body = String(text || '').trim().slice(0, 12000);
+    const saved = await messagesRepo.sendMessage(ch.id, {
+      senderName: sender,
+      role: 'EMAIL',
+      text: `[EMAIL] Subject: ${subj}\nFrom: ${sender}\n\n${body}`,
+    });
+    res.status(201).json({ ok: true, projectId, channelId: ch.id, messageId: saved.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

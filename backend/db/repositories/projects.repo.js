@@ -90,7 +90,29 @@ async function update(id, data, organizationId) {
   return mapRow(rows[0]);
 }
 
-async function deleteProject(id, organizationId) {
+async function deleteProject(id, organizationId, force = false) {
+  if (force) {
+    // Cleanly remove project-scoped child records so dead/test projects can be deleted cleanly
+    await query('DELETE FROM messages WHERE channel_id IN (SELECT id FROM channels WHERE project_id = $1)', [id]).catch(() => {});
+    const childTables = [
+      'channels',
+      'tasks',
+      'permits',
+      'contracts',
+      'capital_sources',
+      'alerts',
+      'project_invoices',
+      'document_signatures',
+      'documents',
+      'acr_line_items',
+      'change_orders',
+      'draw_requests',
+      'lien_waivers',
+    ];
+    for (const tbl of childTables) {
+      await query(`DELETE FROM ${tbl} WHERE project_id = $1`, [id]).catch(() => {});
+    }
+  }
   const { rowCount } = await query('DELETE FROM projects WHERE id = $1 AND organization_id = $2', [id, organizationId]);
   return rowCount > 0;
 }

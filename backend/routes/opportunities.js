@@ -277,4 +277,34 @@ router.post('/:id/promote', requirePermission('opportunities:promote'), async (r
   }
 });
 
+router.delete('/:id', requirePermission('opportunities:write'), async (req, res, next) => {
+  try {
+    const { query } = require('../db/pool');
+    const existing = await oppRepo.getOpportunityById(req.params.id, req.organizationId);
+    if (!existing) return res.status(404).json({ error: 'Deal / Opportunity not found' });
+
+    // Cleanly remove child records referencing this opportunity before deleting
+    const childTables = [
+      'opportunity_parties',
+      'deal_agreements',
+      'underwriting_runs',
+      'predev_obligations',
+      'decision_records',
+      'opportunity_documents',
+      'opportunity_intake_items',
+      'feasibility_versions',
+    ];
+    for (const tbl of childTables) {
+      await query(`DELETE FROM ${tbl} WHERE opportunity_id = $1`, [req.params.id]).catch(() => {});
+    }
+    await query('DELETE FROM opportunities WHERE id = $1 AND organization_id = $2', [
+      req.params.id,
+      req.organizationId,
+    ]);
+    res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

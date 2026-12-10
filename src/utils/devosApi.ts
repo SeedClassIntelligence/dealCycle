@@ -265,8 +265,12 @@ export const devosApi = {
     }),
 
   // Projects & Execution (Portfolio, SOW Kanban, Contracts, Permits, Capital, Messages, Alerts, Team)
+  deleteOpportunity: (oppId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/opportunities/${oppId}`, { method: 'DELETE' }),
   listProjects: () => apiFetch<any[]>('/api/projects'),
   createProject: (body: any) => apiFetch<any>('/api/projects', { method: 'POST', body: JSON.stringify(body) }),
+  deleteProject: (projectId: string, force = true) =>
+    apiFetch<{ success: boolean }>(`/api/projects/${projectId}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
   listTasks: (projectId?: string) => apiFetch<any[]>(projectId ? `/api/tasks?projectId=${encodeURIComponent(projectId)}` : '/api/tasks'),
   createTask: (body: any) => apiFetch<any>('/api/tasks', { method: 'POST', body: JSON.stringify(body) }),
   updateTaskStatus: (taskId: string, status: string) =>
@@ -293,6 +297,21 @@ export const devosApi = {
   listMessages: (channelId: string) => apiFetch<any[]>(`/api/messages/channels/${channelId}/messages`),
   sendMessage: (channelId: string, body: { text: string; sender?: string; role?: string }) =>
     apiFetch<any>(`/api/messages/channels/${channelId}/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  importEmailToMessages: (body: {
+    projectId: string;
+    channelId?: string;
+    fromName?: string;
+    fromEmail?: string;
+    subject?: string;
+    receivedAt?: string;
+    body?: string;
+    rawEml?: string;
+    linkedTaskTag?: string;
+  }) =>
+    apiFetch<{ message: any; channelId: string }>('/api/messages/import-email', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   listAlerts: (projectId?: string) =>
     apiFetch<any[]>(projectId ? `/api/alerts?projectId=${encodeURIComponent(projectId)}` : '/api/alerts'),
   listTeam: () => apiFetch<any[]>('/api/team'),

@@ -12,10 +12,14 @@ import {
   DollarSign,
   FolderOpen,
   Upload,
+  Trash2,
+  Mail,
+  Copy,
 } from 'lucide-react';
 import { devosApi, DevosUser } from '../utils/devosApi';
 import { ProjectFinancePanel } from './ProjectFinancePanel';
 import { ActiveView } from './Navigation';
+import { BRAND } from '../config/brandConfig';
 
 export type ExecutionPageType =
   | 'portfolio'
@@ -125,11 +129,16 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
   const [ctStatus, setCtStatus] = useState('pending');
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
 
-  // Messages
+  // Messages + Email Thread Capture
   const [msgText, setMsgText] = useState('');
   const [linkedTaskTag, setLinkedTaskTag] = useState('');
   const [showAddChannel, setShowAddChannel] = useState(false);
   const [newChannelName, setNewChannelName] = useState('');
+  const [showImportEmail, setShowImportEmail] = useState(false);
+  const [emailFrom, setEmailFrom] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [importingEmail, setImportingEmail] = useState(false);
 
   const loadData = async (pid?: string) => {
     try {
@@ -484,9 +493,30 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                         {p.location || 'Affordable'} · {p.units || 0} Units
                       </div>
                     </div>
-                    <div className={`flex items-center gap-1.5 text-[11px] font-medium shrink-0 ${statusCol}`}>
-                      <span className={`w-2 h-2 rounded-full ${dotCls}`} />
-                      <span>{statusTxt}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className={`flex items-center gap-1.5 text-[11px] font-medium ${statusCol}`}>
+                        <span className={`w-2 h-2 rounded-full ${dotCls}`} />
+                        <span>{statusTxt}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (!window.confirm(`Delete project "${p.name}" and its project records from PostgreSQL?`)) return;
+                          onError('');
+                          try {
+                            await devosApi.deleteProject(p.id, true);
+                            onStatus(`Deleted project "${p.name}".`);
+                            await loadData();
+                          } catch (err: any) {
+                            onError(err?.message || 'Failed to delete project');
+                          }
+                        }}
+                        className="p-1.5 rounded-lg bg-slate-950 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-500 hover:text-rose-300 cursor-pointer"
+                        title="Delete project"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -1657,10 +1687,31 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {selectedProjectId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const addr = `deal-${selectedProjectId}@inbound.${BRAND.domain}`;
+                    navigator.clipboard?.writeText(addr).catch(() => {});
+                    onStatus(`Deal email address copied: ${addr} — BCC or forward Outlook/Gmail threads here.`);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-mono flex items-center gap-1.5 cursor-pointer"
+                  title="Copy unique BCC/Forward email address for this deal"
+                >
+                  <Copy className="w-3 h-3 text-emerald-400" /> deal-{selectedProjectId.slice(0, 8)}@inbound.{BRAND.domain}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowImportEmail(!showImportEmail)}
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mail className="w-3.5 h-3.5" /> Import Email
+              </button>
               <select
                 value={linkedTaskTag}
                 onChange={(e) => setLinkedTaskTag(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 text-xs cursor-pointer max-w-[200px]"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 text-xs cursor-pointer max-w-[180px]"
                 title="Attach an SOW task directly to your next message"
               >
                 <option value="">🔗 Link SOW Task...</option>
@@ -1674,29 +1725,136 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
             </div>
           </div>
 
+          {showImportEmail && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!selectedProjectId || !emailBody.trim()) return;
+                setImportingEmail(true);
+                onError('');
+                try {
+                  const res = await devosApi.importEmailToMessages({
+                    projectId: selectedProjectId,
+                    channelId: activeChannelId || undefined,
+                    fromName: emailFrom.trim() || undefined,
+                    subject: emailSubject.trim() || undefined,
+                    body: emailBody.trim(),
+                    linkedTaskTag: linkedTaskTag || undefined,
+                  });
+                  setEmailFrom('');
+                  setEmailSubject('');
+                  setEmailBody('');
+                  setShowImportEmail(false);
+                  const chId = res?.channelId || activeChannelId;
+                  if (chId) {
+                    setActiveChannelId(chId);
+                    const mRes = await devosApi.listMessages(chId);
+                    setMessages(Array.isArray(mRes) ? mRes : []);
+                  }
+                  onStatus('Email conversation imported into project Messages channel.');
+                } catch (err: any) {
+                  onError(err?.message || 'Failed to import email');
+                } finally {
+                  setImportingEmail(false);
+                }
+              }}
+              className="px-5 py-4 bg-slate-900/90 border-b border-emerald-500/30 space-y-2.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5" /> Import Outlook / Gmail Conversation Into This Deal
+                </div>
+                <label className="px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                  <Upload className="w-3 h-3" /> Load .eml / .txt File
+                  <input
+                    type="file"
+                    accept=".eml,.txt"
+                    className="hidden"
+                    onChange={async (ev) => {
+                      const f = ev.target.files?.[0];
+                      if (!f) return;
+                      const txt = await f.text();
+                      const fromMatch = txt.match(/^From:\s*(.+)$/im);
+                      const subjMatch = txt.match(/^Subject:\s*(.+)$/im);
+                      const splitIdx = txt.search(/\r?\n\r?\n/);
+                      if (fromMatch) setEmailFrom(fromMatch[1].trim());
+                      if (subjMatch) setEmailSubject(subjMatch[1].trim());
+                      setEmailBody(splitIdx >= 0 ? txt.slice(splitIdx).trim().slice(0, 12000) : txt.slice(0, 12000));
+                      onStatus(`Parsed "${f.name}" — review and click Log Email to Deal.`);
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <input
+                  value={emailFrom}
+                  onChange={(e) => setEmailFrom(e.target.value)}
+                  placeholder="From (e.g., Jane Doe <jane@archstudio.com>)"
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200"
+                />
+                <input
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="Email Subject (e.g., RE: Plan Check Corrections — Bldg 1)"
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200"
+                />
+              </div>
+              <textarea
+                required
+                rows={4}
+                value={emailBody}
+                onChange={(e) => setEmailBody(e.target.value)}
+                placeholder="Paste the email thread here or upload a .eml file above..."
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowImportEmail(false)} className="px-3 py-1.5 text-slate-400 cursor-pointer">Cancel</button>
+                <button
+                  type="submit"
+                  disabled={importingEmail}
+                  className="px-4 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {importingEmail ? 'Saving…' : 'Log Email to Deal'}
+                </button>
+              </div>
+            </form>
+          )}
+
           {/* Messages Feed */}
           <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[430px]">
             {messages.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-12">No messages in this channel yet. Start the thread below.</p>
             ) : (
-              messages.map((m) => (
-                <div key={m.id} className="flex items-start gap-3 text-xs">
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-[11px] font-bold shrink-0">
-                    {initials(m.sender)}
-                  </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-white">{m.sender || 'Team Member'}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-[9px] font-mono uppercase">
-                        {m.role || 'Team'}
-                      </span>
+              messages.map((m) => {
+                const senderDisplay = m.senderName || m.sender || 'Team Member';
+                const isEmail = String(m.role || '').toUpperCase() === 'EMAIL' || String(m.text || '').startsWith('[EMAIL]');
+                return (
+                  <div key={m.id} className="flex items-start gap-3 text-xs">
+                    <div className={`w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                      isEmail
+                        ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                        : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                    }`}>
+                      {isEmail ? <Mail className="w-3.5 h-3.5" /> : initials(senderDisplay)}
                     </div>
-                    <div className="bg-slate-900 border border-slate-800 rounded-tr-xl rounded-b-xl px-4 py-2.5 text-slate-200 leading-relaxed inline-block max-w-2xl">
-                      {m.text}
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-white">{senderDisplay}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase ${
+                          isEmail ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'bg-slate-800 text-emerald-300'
+                        }`}>
+                          {isEmail ? 'EMAIL' : m.role || 'Team'}
+                        </span>
+                      </div>
+                      <div className={`border rounded-tr-xl rounded-b-xl px-4 py-2.5 text-slate-200 leading-relaxed inline-block max-w-2xl whitespace-pre-wrap ${
+                        isEmail ? 'bg-sky-950/30 border-sky-500/30' : 'bg-slate-900 border-slate-800'
+                      }`}>
+                        {m.text}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 

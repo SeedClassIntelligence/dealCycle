@@ -17,6 +17,7 @@ import {
   Sliders,
   UserPlus,
   Copy,
+  Trash2,
 } from 'lucide-react';
 import { ExecutionPage } from './ExecutionPage';
 import { AdminPage } from './AdminPage';
@@ -885,6 +886,23 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                           className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium cursor-pointer"
                         >
                           Docs
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!window.confirm(`Delete pre-dev deal "${opp.name}" permanently from PostgreSQL?`)) return;
+                            setErrorMsg('');
+                            try {
+                              await devosApi.deleteOpportunity(opp.id);
+                              setStatusMsg(`Deleted deal "${opp.name}".`);
+                              await refreshLiveData();
+                            } catch (err: any) {
+                              setErrorMsg(err?.message || 'Failed to delete deal');
+                            }
+                          }}
+                          className="p-1.5 rounded bg-slate-900 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 cursor-pointer"
+                          title="Delete deal"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <button

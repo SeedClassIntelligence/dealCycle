@@ -76,11 +76,12 @@ router.put('/:id', requirePermission('projects:update'), authorizeResource('proj
   }
 });
 
-// DELETE project
+// DELETE project (supports ?force=true to cleanly remove dependent project records)
 router.delete('/:id', requirePermission('projects:delete'), authorizeResource('project'), async (req, res, next) => {
   try {
+    const force = ['1', 'true', 'yes'].includes(String(req.query.force || '').toLowerCase());
     const before = await projectsRepo.getById(req.params.id, req.organizationId);
-    const success = await projectsRepo.deleteProject(req.params.id, req.organizationId);
+    const success = await projectsRepo.deleteProject(req.params.id, req.organizationId, force);
     if (!success) return res.status(404).json({ error: 'Project not found' });
     await recordAuditEvent({
       organizationId: req.organizationId,

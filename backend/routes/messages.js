@@ -48,4 +48,66 @@ router.post('/channels', requirePermission('messages:send'), authorizeProjectPar
   }
 });
 
+// Helper: parse raw .eml text (From, Subject, Date, Body)
+function parseRawEml(raw) {
+  const str = String(raw || '');
+  const splitIdx = str.search(/\r?\n\r?\n/);
+  const headerBlock = splitIdx >= 0 ? str.slice(0, splitIdx) : '';
+  const bodyBlock = splitIdx >= 0 ? str.slice(splitIdx).trim() : str.trim();
+  const getHeader = (name) => {
+    const m = headerBlock.match(new RegExp(`^${name}:\\s*(.+)$`, 'im'));
+    return m ? m[1].trim() : '';
+  };
+  return {
+    from: getHeader('From'),
+    subject: getHeader('Subject'),
+    date: getHeader('Date'),
+    body: bodyBlock.slice(0, 12000),
+  };
+}
+
+// POST import an email / thread (.eml or pasted Outlook/Gmail conversation) into a project channel
+router.post('/import-email', requirePermission('messages:send'), async (req, res, next) => {
+  try {
+    const { projectId, channelId, fromName, fromEmail, subject, receivedAt, body, rawEml, linkedTaskTag } = req.body || {};
+    if (!projectId) return res.status(400).json({ error: 'projectId is required.' });
+
+    const parsed = rawEml ? parseRawEml(rawEml) : null;
+    const finalSubject = String(subject || parsed?.subject || 'Imported Email Thread').trim();
+    const finalFrom = String(fromName || fromEmail || parsed?.from || req.user?.name || 'External Partner').trim();
+    const finalDate = String(receivedAt || parsed?.date || new Date().toISOString().slice(0, 16).replace('T', ' ')).trim();
+    const finalBody = String(body || parsed?.body || '').trim();
+    if (!finalBody) {
+      return res.status(400).json({ error: 'Email body text or .eml content is required.' });
+    }
+
+    let targetChannelId = channelId;
+    if (!targetChannelId) {
+      const existing = await messagesRepo.getChannels(projectId, req.organizationId);
+      const emailCh = existing.find((c) => String(c.name || '').toLowerCase().includes('email')) || existing[0];
+      if (emailCh) {
+        targetChannelId = emailCh.id;
+      } else {
+        const created = await messagesRepo.createChannel({
+          projectId,
+          name: 'email-inbox',
+          desc: 'Captured partner, city, and lender email threads',
+        });
+        targetChannelId = created.id;
+      }
+    }
+
+    const taskPrefix = linkedTaskTag ? `[SOW: ${linkedTaskTag}] ` : '';
+    const formattedText = `[EMAIL] ${taskPrefix}Subject: ${finalSubject}\nFrom: ${finalFrom} · Date: ${finalDate}\n\n${finalBody}`;
+    const msg = await messagesRepo.sendMessage(targetChannelId, {
+      senderName: finalFrom,
+      role: 'EMAIL',
+      text: formattedText,
+    });
+    res.status(201).json({ message: msg, channelId: targetChannelId });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
