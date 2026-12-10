@@ -26,6 +26,7 @@ import {
   Scale,
   Zap,
   Globe,
+  HelpCircle,
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
@@ -52,7 +53,8 @@ export type ActiveView =
   | 'lender_desk'
   | 'automations'
   | 'admin_team'
-  | 'admin_super';
+  | 'admin_super'
+  | 'help_guide';
 
 interface NavigationProps {
   activeView: ActiveView;
@@ -165,6 +167,11 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     badge: 'Platform Operator',
     help: 'Platform-wide God View above all tenants. Provision and monitor every client organization on DealCycle, configure tenant onboarding, RACI matrices, approval chains, and inspect cross-platform analytics.',
   },
+  help_guide: {
+    label: 'Help Center & Platform Guide',
+    badge: 'Self-Service Docs',
+    help: 'Searchable step-by-step guides, role-based quick-start paths, Cycle Audio walkthroughs, and FAQs for every module.',
+  },
 };
 
 function userInitials(user: DevosUser | null): string {
@@ -251,6 +258,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         ...(canViewMasterAdmin
           ? [{ id: 'admin_super' as ActiveView, label: 'Master Admin (God View)', icon: Shield, accent: 'text-rose-400' }]
           : []),
+        { id: 'help_guide', label: 'Help & Guide', icon: HelpCircle, accent: 'text-sky-400' },
       ],
     },
   ];
@@ -418,6 +426,18 @@ export const Navigation: React.FC<NavigationProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             <CycleAudioBar activeView={activeView} />
+            <button
+              onClick={() => handleNavClick('help_guide')}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer shrink-0 ${
+                activeView === 'help_guide'
+                  ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+              }`}
+              title="Open Self-Service Help Center & Platform Guide"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="hidden sm:inline">Help</span>
+            </button>
             <button
               onClick={onOpenNewDealModal}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"

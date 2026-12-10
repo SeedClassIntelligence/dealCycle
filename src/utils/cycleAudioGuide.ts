@@ -255,6 +255,18 @@ export const CYCLE_AUDIO_GUIDES: Record<ActiveView, PageAudioGuide> = {
     script:
       'You are in Master Admin God View. At the top, review the live Inbound Queue containing public property submissions, passcode requests, workforce consulting inquiries, and team bug reports, with one-click Approve and Invite. Below that, monitor all tenant organizations, platform analytics, and your central Cycle AI configuration.',
   },
+  help_guide: {
+    title: 'Help Center & Platform Guide',
+    duration: '~20s',
+    flowFrom: 'Any Page (? Help Button or Sidebar)',
+    flowTo: 'Any Platform Module via 1-Click Jump',
+    sections: [
+      { name: 'Search & Role Quick-Start Tabs', whatItDoes: 'Search plain-English how-tos or filter guides by Developer, Architect/Civil/GC, Lender/CPA, or Admin.' },
+      { name: 'Module Cards & FAQs', whatItDoes: 'Step-by-step instructions with Listen audio buttons and direct Open Tool shortcuts.' },
+    ],
+    script:
+      'Welcome to the Self-Service Help Center. Type any question into the search bar, or filter by your role to see step-by-step instructions for every module. You can listen to any guide aloud or click Open Tool to jump straight into that screen.',
+  },
 };
 
 export interface TabAudioInfo {

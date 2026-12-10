@@ -22,6 +22,7 @@ import { DealCycleFunnel } from './components/DealCycleFunnel';
 import { CycleAgentDrawer } from './components/CycleAgentDrawer';
 import { FeedbackWidget } from './components/FeedbackWidget';
 import { PartnerSignPortal } from './components/PartnerSignPortal';
+import { HelpGuidePage } from './components/HelpGuidePage';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { BRAND } from './config/brandConfig';
@@ -652,6 +653,8 @@ export default function App() {
               <RelationshipIntelligenceView organizations={organizations} />
             ) : activeView === 'institutional_memory' ? (
               <InstitutionalMemoryView deals={deals} onSelectDeal={(deal) => setSelectedDealId(deal.id)} />
+            ) : activeView === 'help_guide' ? (
+              <HelpGuidePage onNavigate={navigateTo} />
             ) : (
               <LiveBackendWorkspace
                 page={activeView === 'exec_documents' ? 'vault' : (activeView as any)}
