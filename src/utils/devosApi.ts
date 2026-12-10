@@ -270,7 +270,10 @@ export const devosApi = {
   listProjects: () => apiFetch<any[]>('/api/projects'),
   createProject: (body: any) => apiFetch<any>('/api/projects', { method: 'POST', body: JSON.stringify(body) }),
   deleteProject: (projectId: string, force = true) =>
-    apiFetch<{ success: boolean }>(`/api/projects/${projectId}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
+    apiFetch<{ success: boolean }>(
+      force ? `/api/projects/${projectId}?force=true` : `/api/projects/${projectId}`,
+      { method: 'DELETE' }
+    ),
   listTasks: (projectId?: string) => apiFetch<any[]>(projectId ? `/api/tasks?projectId=${encodeURIComponent(projectId)}` : '/api/tasks'),
   createTask: (body: any) => apiFetch<any>('/api/tasks', { method: 'POST', body: JSON.stringify(body) }),
   updateTaskStatus: (taskId: string, status: string) =>
