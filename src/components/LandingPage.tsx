@@ -46,6 +46,7 @@ const COMPETITOR_ROWS: {
   { capability: 'Partner Onboarding Pack (NDA, Architect/Civil MOU & CAD-IP SLA)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
   { capability: 'Direct In-Platform Partner E-Sign (?sign= Link, SHA-256 Sealed)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
   { capability: 'Contract-Gated SOW Board & Municipal Permit 10-Day Notice to Cure', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Internal SOW Channels + External Email Capture (.eml Import & BCC-to-Deal)', dealcycle: 'full', rabbet: 'partial', northspyre: 'none', dealpath: 'partial', procore: 'partial' },
   { capability: 'Live ACR Budget, Duplicate-Invoice Guard & QuickBooks/Yardi Export', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
   { capability: 'Lender Draw Packaging & Hard Lien Waiver Compliance Gates', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'partial' },
   { capability: 'Side-by-Side Document Reviewer & 9-Bucket Revision Vault', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'partial', procore: 'full' },
@@ -409,7 +410,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <li><span className="font-mono text-emerald-400 mr-2">01.</span> <strong className="text-white">Plan, Market &amp; LIHTC Underwriting</strong> — 12-stage Deal Pipeline, 15–30 Yr Cash Flow / HTC, 9%+4% Twin, Excel `.xlsx` Round-Trip, live HUD/FEMA/Census ACS &amp; State QAP Analyzer.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">02.</span> <strong className="text-white">Partner Accountability, Permits &amp; Contracts</strong> — Upfront NDAs, Architect/Civil Performance SLAs (CAD/Revit IP protection), Direct `?sign=` E-Sign, Contract-Gated SOW Kanban &amp; Permit 10-Day Cure Notices.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">03.</span> <strong className="text-white">Budget &amp; Forecast</strong> — Balanced Capital Stack, Live ACR Budget Lines &amp; Change Orders.</li>
-                    <li><span className="font-mono text-emerald-400 mr-2">04.</span> <strong className="text-white">Central Inbox, Vendors &amp; Documents</strong> — 9-category Vault, Side-by-Side Document Reviewer &amp; Task-Linked Messages.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">04.</span> <strong className="text-white">Internal &amp; External Messaging, Vendors &amp; Vault</strong> — SOW-linked team channels, Outlook/Gmail `.eml` &amp; thread import, unique BCC-to-Deal email capture (`deal-@inbound.*`), 9-bucket Vault &amp; Side-by-Side Document Reviewer.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">05.</span> <strong className="text-white">Package &amp; Submit Draws</strong> — Lender-ready draw builder with hard Lien Waiver &amp; budget compliance gates.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">06.</span> <strong className="text-white">Report Across Portfolio &amp; Impact</strong> — Executive Portfolio, AI Risk Intelligence &amp; optional Workforce/CDC Impact.</li>
                   </ol>
@@ -473,8 +474,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 },
                 {
                   icon: FileSearch,
-                  title: 'Side-by-Side Document Reviewer & Vault',
-                  desc: '9-bucket real estate development taxonomy with automatic sheet/revision classification and a split-screen human-in-the-loop reviewer so teams catch and fix any typo before committing.',
+                  title: 'Internal Channels, External Email Capture & Vault',
+                  desc: 'Unify internal SOW-linked project channels with external Outlook/Gmail conversations — import .eml threads in 1 click or BCC your unique deal-@inbound address, paired with our 9-bucket Vault & split-screen Document Reviewer.',
                 },
                 {
                   icon: Landmark,
@@ -611,8 +612,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     bullets: [
                       'Everything in Pre-Development Studio',
                       'Partner Onboarding NDAs/SLAs, Custom Templates & Direct ?sign= E-Sign',
-                      'Contract-Gated SOW Tasks, Permits (10-Day Notice to Cure) & 30-Party Legal',
-                      'Live ACR, Duplicate-Invoice Guard, Draws & Lender / Syndicator Desk',
+                      'Internal SOW Channels + External Email Capture (.eml Import & BCC-to-Deal)',
+                      'Contract-Gated SOW Tasks, Permits (10-Day Notice to Cure), ACR, Draws & Lender Desk',
                     ],
                     highlight: true,
                   },
