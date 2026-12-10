@@ -352,17 +352,72 @@ export function subscribeTabGuide(cb: (info: TabAudioInfo | null) => void): () =
   return () => window.removeEventListener(TAB_EVENT_NAME, handler);
 }
 
+let activeAudioEl: HTMLAudioElement | null = null;
+let cachedVoices: SpeechSynthesisVoice[] = [];
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  const loadVoices = () => {
+    cachedVoices = window.speechSynthesis.getVoices() || [];
+  };
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
 export function isSpeechSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return typeof window !== 'undefined' && ('speechSynthesis' in window || typeof Audio !== 'undefined');
 }
 
 export function stopCycleSpeech(): void {
-  if (!isSpeechSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeAudioEl = null;
   }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function pickBestNaturalVoice(): SpeechSynthesisVoice | null {
+  const voices = cachedVoices.length > 0 ? cachedVoices : (window.speechSynthesis.getVoices() || []);
+  if (!voices.length) return null;
+
+  // Rank natural neural voices highest; avoid robotic Desktop SAPI voices when better ones exist
+  const rank = (v: SpeechSynthesisVoice): number => {
+    const n = v.name || '';
+    const lang = v.lang || '';
+    if (!/^en/i.test(lang)) return -100;
+    let score = /en(-|_)US/i.test(lang) ? 20 : 10;
+    if (/Natural|Online|Neural/i.test(n)) score += 100;
+    if (/(Ava|Andrew|Brian|Emma|Aria|Jenny|Guy|Steffan)/i.test(n)) score += 50;
+    if (/Google US English/i.test(n)) score += 45;
+    if (/Samantha|Alex|Daniel|Karen/i.test(n)) score += 30;
+    if (/Enhanced|Premium/i.test(n)) score += 25;
+    if (/Desktop|David|Zira|Mark/i.test(n)) score -= 40;
+    return score;
+  };
+
+  return [...voices].sort((a, b) => rank(b) - rank(a))[0] || null;
+}
+
+function resolveTtsUrl(): string {
+  const base = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+  if (!base) return '/api/cycle/tts';
+  if (typeof window !== 'undefined') {
+    const h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.trycloudflare.com')) {
+      return '/api/cycle/tts';
+    }
+  }
+  return `${base}/api/cycle/tts`;
 }
 
 export function speakCycleText(
@@ -370,27 +425,70 @@ export function speakCycleText(
   opts: { rate?: number; onStart?: () => void; onEnd?: () => void } = {}
 ): boolean {
   if (!isSpeechSupported()) return false;
+  stopCycleSpeech();
+
+  const playBrowserNeural = () => {
+    if (!('speechSynthesis' in window)) {
+      opts.onEnd?.();
+      return;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = opts.rate ? Math.min(1.3, opts.rate * 0.98) : 0.98;
+      utter.pitch = 1.0;
+      const best = pickBestNaturalVoice();
+      if (best) utter.voice = best;
+      utter.onstart = () => opts.onStart?.();
+      utter.onend = () => opts.onEnd?.();
+      utter.onerror = () => opts.onEnd?.();
+      window.speechSynthesis.speak(utter);
+    } catch {
+      opts.onEnd?.();
+    }
+  };
+
+  // Try Studio Cloud Neural TTS (ElevenLabs / OpenAI) first if authenticated & configured; fall back seamlessly to best Natural Browser Voice
   try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = opts.rate || 1.05;
-    utter.pitch = 1.0;
-
-    // Prefer natural neural English voices if installed in browser
-    const voices = window.speechSynthesis.getVoices() || [];
-    const preferred =
-      voices.find((v) => /en(-|_)US/i.test(v.lang) && /(Natural|Neural|Google US English|Aria|Jenny|Guy|Samantha)/i.test(v.name)) ||
-      voices.find((v) => /en(-|_)US/i.test(v.lang)) ||
-      voices[0];
-    if (preferred) utter.voice = preferred;
-
-    utter.onstart = () => opts.onStart?.();
-    utter.onend = () => opts.onEnd?.();
-    utter.onerror = () => opts.onEnd?.();
-    window.speechSynthesis.speak(utter);
+    const token = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('devos_jwt_token') : null;
+    if (!token) {
+      playBrowserNeural();
+      return true;
+    }
+    fetch(resolveTtsUrl(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text, voice: 'nova' }),
+    })
+      .then(async (resp) => {
+        if (resp.status === 200 && resp.headers.get('content-type')?.includes('audio')) {
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audio.playbackRate = opts.rate || 1.0;
+          activeAudioEl = audio;
+          audio.onplay = () => opts.onStart?.();
+          audio.onended = () => {
+            URL.revokeObjectURL(url);
+            activeAudioEl = null;
+            opts.onEnd?.();
+          };
+          audio.onerror = () => {
+            URL.revokeObjectURL(url);
+            activeAudioEl = null;
+            playBrowserNeural();
+          };
+          await audio.play();
+        } else {
+          playBrowserNeural();
+        }
+      })
+      .catch(() => playBrowserNeural());
     return true;
   } catch {
-    opts.onEnd?.();
-    return false;
+    playBrowserNeural();
+    return true;
   }
 }

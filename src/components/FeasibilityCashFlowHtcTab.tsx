@@ -50,12 +50,15 @@ export const FeasibilityCashFlowHtcTab: React.FC<CashFlowTabProps> = ({
   const [pbvUnits, setPbvUnits] = useState(0);
   const [pbvRentBoost, setPbvRentBoost] = useState(350); // $/mo incremental subsidy over 60% AMI
 
-  // Historic Tax Credits (HTC) + Equity Installments
+  // Historic Tax Credits (HTC) + Equity Installments + LTV / Equity Adjusters
   const [enableHtc, setEnableHtc] = useState(false);
   const [qreSharePct, setQreSharePct] = useState(75); // % of eligible basis qualifying as QRE
   const [stateHtcPct, setStateHtcPct] = useState(20);
   const [htcPricing, setHtcPricing] = useState(0.88);
   const [bridgeRate, setBridgeRate] = useState(7.25);
+  const [maxLtvPct, setMaxLtvPct] = useState(80);
+  const [exitCapRate, setExitCapRate] = useState(5.75);
+  const [deliveryDelayMonths, setDeliveryDelayMonths] = useState(0);
 
   const amiSummary = useMemo(() => {
     const total = Math.max(1, ami30Units + ami50Units + ami60Units + ami80Units);
@@ -177,8 +180,17 @@ export const FeasibilityCashFlowHtcTab: React.FC<CashFlowTabProps> = ({
     horizonYears,
   ]);
 
-  // 4-Milestone Equity Pay-In Schedule & Bridge Interest
+  // 4-Milestone Equity Pay-In Schedule, Bridge Interest, Max LTV & Equity Delivery Adjuster
   const totalEquity = enableHtc ? htcMetrics.adjustedLihtcEquity + htcMetrics.htcEquity : baseEquity;
+  const yr1Noi = cashFlow.rows[0]?.noi || 0;
+  const stabilizedValue = exitCapRate > 0 ? yr1Noi / (exitCapRate / 100) : 0;
+  const maxLoanByLtv = stabilizedValue * (maxLtvPct / 100);
+  const ltvConstrained = basePermLoan > maxLoanByLtv && maxLoanByLtv > 0;
+  const annualCreditsEst = baseEligibleBasis * creditRate;
+  // Standard syndicator downward delivery adjuster (~$0.015 per $1 of 10-yr credits per month delayed)
+  const equityAdjusterPenalty = Math.round(annualCreditsEst * 10 * 0.015 * deliveryDelayMonths);
+  const netEquityAfterAdjuster = Math.max(0, totalEquity - equityAdjusterPenalty);
+
   const installments = [
     { milestone: '1. Financial Closing', pct: 15, month: 0, amount: totalEquity * 0.15 },
     { milestone: '2. 50% Construction Completion', pct: 25, month: 10, amount: totalEquity * 0.25 },
@@ -404,6 +416,52 @@ export const FeasibilityCashFlowHtcTab: React.FC<CashFlowTabProps> = ({
               <div className="text-[10px] font-mono text-slate-500 mt-0.5">{ins.pct}% · Month {ins.month}</div>
             </div>
           ))}
+        </div>
+
+        {/* Max LTV Cap & Syndicator Equity Delivery Adjuster Stress */}
+        <div className="mt-4 pt-4 border-t border-slate-800 grid lg:grid-cols-2 gap-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white">Loan-to-Value (LTV) Sizing Check</span>
+              <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${ltvConstrained ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                {ltvConstrained ? 'LTV CONSTRAINED' : 'WITHIN LTV CAP ✓'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-slate-400 mb-1">Max LTV (%)</label>
+                <input type="number" value={maxLtvPct} onChange={(e) => setMaxLtvPct(Number(e.target.value) || 80)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-200 font-mono" />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Appraisal Cap Rate (%)</label>
+                <input type="number" step={0.25} value={exitCapRate} onChange={(e) => setExitCapRate(Number(e.target.value) || 5.75)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-200 font-mono" />
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-400 font-mono flex justify-between">
+              <span>Stabilized Value: <strong className="text-white">{fmtUsd(stabilizedValue)}</strong></span>
+              <span>Max Loan @ {maxLtvPct}%: <strong className="text-sky-300">{fmtUsd(maxLoanByLtv)}</strong></span>
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white">Syndicator Equity Delivery Adjuster</span>
+              <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${equityAdjusterPenalty > 0 ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                {equityAdjusterPenalty > 0 ? `-${fmtUsd(equityAdjusterPenalty)}` : 'ON SCHEDULE ($0)'}
+              </span>
+            </div>
+            <div>
+              <label className="flex justify-between text-slate-400 mb-1">
+                <span>PIS Credit Delivery Delay (Months)</span>
+                <span className="font-mono text-white">{deliveryDelayMonths} mo</span>
+              </label>
+              <input type="range" min={0} max={12} value={deliveryDelayMonths} onChange={(e) => setDeliveryDelayMonths(Number(e.target.value))} className="w-full accent-emerald-400" />
+            </div>
+            <div className="text-[11px] text-slate-400 font-mono flex justify-between">
+              <span>Downward Adjuster (~1.5¢/mo): <strong className="text-rose-300">-{fmtUsd(equityAdjusterPenalty)}</strong></span>
+              <span>Net Equity: <strong className="text-emerald-300">{fmtUsd(netEquityAfterAdjuster)}</strong></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

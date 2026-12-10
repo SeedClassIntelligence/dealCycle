@@ -218,4 +218,79 @@ router.post('/chat', async (req, res, next) => {
   }
 });
 
+// In-memory cache for Neural TTS audio clips (avoids re-synthesizing identical page guides)
+const ttsAudioCache = new Map();
+
+// Studio Neural TTS (OpenAI gpt-4o-mini-tts / tts-1 or ElevenLabs — strictly MIT/Apache stack, zero GPL)
+router.post('/tts', async (req, res) => {
+  try {
+    const text = String(req.body?.text || '').trim().slice(0, 1800);
+    const voice = String(req.body?.voice || 'nova').trim();
+    if (!text) return res.status(400).json({ error: 'Text is required.' });
+
+    const cacheKey = `${voice}:${text}`;
+    if (ttsAudioCache.has(cacheKey)) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('X-TTS-Provider', 'cache');
+      return res.send(ttsAudioCache.get(cacheKey));
+    }
+
+    const elevenKey = (process.env.ELEVENLABS_API_KEY || '').trim();
+    const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
+
+    // 1. ElevenLabs Studio Neural Voice (if configured)
+    if (elevenKey) {
+      const voiceId = process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM'; // Rachel
+      const elResp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: 'POST',
+        headers: {
+          'xi-api-key': elevenKey,
+          'Content-Type': 'application/json',
+          Accept: 'audio/mpeg',
+        },
+        body: JSON.stringify({
+          text,
+          model_id: 'eleven_turbo_v2_5',
+          voice_settings: { stability: 0.55, similarity_boost: 0.78 },
+        }),
+      });
+      if (elResp.ok) {
+        const buf = Buffer.from(await elResp.arrayBuffer());
+        if (ttsAudioCache.size < 60) ttsAudioCache.set(cacheKey, buf);
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('X-TTS-Provider', 'elevenlabs');
+        return res.send(buf);
+      }
+    }
+
+    // 2. OpenAI Studio Neural Voice (if configured)
+    if (openaiKey) {
+      const oResp = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openaiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'tts-1',
+          voice: ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'].includes(voice) ? voice : 'nova',
+          input: text,
+        }),
+      });
+      if (oResp.ok) {
+        const buf = Buffer.from(await oResp.arrayBuffer());
+        if (ttsAudioCache.size < 60) ttsAudioCache.set(cacheKey, buf);
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('X-TTS-Provider', 'openai');
+        return res.send(buf);
+      }
+    }
+
+    // 3. No cloud TTS key set — tell client cleanly to use enhanced Neural Browser Voice
+    return res.status(204).end();
+  } catch {
+    return res.status(204).end();
+  }
+});
+
 module.exports = router;

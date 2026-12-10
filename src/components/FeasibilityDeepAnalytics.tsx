@@ -257,6 +257,8 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
     sheets: string[];
     detected: Partial<FeasibilityInputs>;
   } | null>(null);
+  const [delayMonths, setDelayMonths] = useState(0);
+  const [historicalBench, setHistoricalBench] = useState<any | null>(null);
 
   useEffect(() => {
     devosApi
@@ -269,6 +271,10 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
           setDiffBId(list[0].id);
         }
       })
+      .catch(() => {});
+    devosApi
+      .getHistoricalBenchmarks()
+      .then((b) => setHistoricalBench(b))
       .catch(() => {});
   }, []);
 
@@ -881,6 +887,106 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
               <div className="text-[11px] text-slate-400 bg-slate-900 border border-slate-800 rounded-lg p-2.5">
                 <strong className="text-slate-200">Why hard cost alone doesn&apos;t fix it:</strong> Lowering construction cost also shrinks eligible basis and tax credit equity, so each $1 saved in hard cost closes less than $1 of the funding gap.
               </div>
+            </div>
+          </div>
+
+          {/* Construction Delay Carry Simulator + Regional $/SF Benchmarks + Org Historical Actuals */}
+          <div className="grid lg:grid-cols-2 gap-4">
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-white text-sm">Construction Schedule Delay Impact Simulator</div>
+                <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${delayMonths > 0 ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                  {delayMonths > 0 ? `+${delayMonths} mo delay` : 'On Schedule'}
+                </span>
+              </div>
+              <div>
+                <label className="flex justify-between text-slate-400 mb-1">
+                  <span>Permit / Construction Schedule Slip (Months)</span>
+                  <span className="font-mono text-white">{delayMonths} months</span>
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={12}
+                  value={delayMonths}
+                  onChange={(e) => setDelayMonths(Number(e.target.value))}
+                  className="w-full accent-emerald-400"
+                />
+              </div>
+              {(() => {
+                const monthlyCarryInterest = Math.round((scenarios.base.tdc * 0.65 * 0.0725) / 12);
+                const monthlyGcBurn = Math.round(totalUnits * 450);
+                const totalDelayCost = (monthlyCarryInterest + monthlyGcBurn) * delayMonths;
+                return (
+                  <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                    <div className="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                      <div className="text-[9px] text-slate-400 font-sans">Interest Carry / mo</div>
+                      <div className="text-amber-300 font-bold mt-0.5">{fmtUsd(monthlyCarryInterest)}</div>
+                    </div>
+                    <div className="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                      <div className="text-[9px] text-slate-400 font-sans">GC Conditions / mo</div>
+                      <div className="text-slate-200 font-bold mt-0.5">{fmtUsd(monthlyGcBurn)}</div>
+                    </div>
+                    <div className="bg-slate-900 border border-rose-500/25 rounded-lg p-2.5">
+                      <div className="text-[9px] text-slate-400 font-sans">Total Delay Cost</div>
+                      <div className="text-rose-300 font-bold mt-0.5">{fmtUsd(totalDelayCost)}</div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-white text-sm">Regional $/SF Cost Presets &amp; Org Historical Actuals</div>
+                {historicalBench?.projectCount > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                    {historicalBench.projectCount} Live PG Projects
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Texas / Sunbelt ($175)', psf: 175 },
+                  { label: 'Atlanta / SE ($185)', psf: 185 },
+                  { label: 'Las Vegas / SW ($190)', psf: 190 },
+                  { label: 'Milwaukee / MW ($215)', psf: 215 },
+                  { label: 'California / Coastal ($340)', psf: 340 },
+                ].map((m) => (
+                  <button
+                    key={m.label}
+                    type="button"
+                    onClick={() => {
+                      onApplyInputs?.({ hardPSF: m.psf });
+                      onStatus(`Applied ${m.label} hard cost benchmark to model.`);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-slate-800 text-slate-300 font-mono text-[10px] cursor-pointer transition-colors"
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              {historicalBench?.projectCount > 0 && (
+                <div className="bg-slate-900 border border-emerald-500/25 rounded-lg p-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-slate-400">Your Org Historical Avg ({historicalBench.totalUnits.toLocaleString()} units): </span>
+                    <strong className="text-emerald-300 font-mono">{fmtUsd(historicalBench.avgCostPerUnit)}/unit</strong>
+                    <span className="text-slate-500"> (~${historicalBench.estHardPsf}/SF est.)</span>
+                  </div>
+                  {historicalBench.estHardPsf > 80 && onApplyInputs && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onApplyInputs({ hardPSF: historicalBench.estHardPsf });
+                        onStatus(`Applied organization historical actuals ($${historicalBench.estHardPsf}/SF) to model.`);
+                      }}
+                      className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                    >
+                      Use Org Actuals
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

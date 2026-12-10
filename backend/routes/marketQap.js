@@ -395,4 +395,41 @@ router.post('/conflicts', (req, res) => {
   });
 });
 
+// ── 4. Historical Actuals Benchmark Feedback Loop (Live PostgreSQL) ──
+router.get('/historical-benchmarks', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, name, location, units, budget, status
+       FROM projects
+       WHERE organization_id = $1 AND units > 0 AND budget > 0
+       ORDER BY created_at DESC
+       LIMIT 25`,
+      [req.organizationId]
+    );
+    const count = rows.length;
+    const totalUnits = rows.reduce((s, r) => s + Number(r.units || 0), 0);
+    const totalBudget = rows.reduce((s, r) => s + Number(r.budget || 0), 0);
+    const avgCostPerUnit = totalUnits > 0 ? Math.round(totalBudget / totalUnits) : 0;
+    const estHardPsf = avgCostPerUnit > 0 ? Math.round((avgCostPerUnit * 0.62) / 840) : 0;
+    res.json({
+      projectCount: count,
+      totalUnits,
+      totalBudget,
+      avgCostPerUnit,
+      estHardPsf,
+      projects: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        location: r.location,
+        units: Number(r.units),
+        budget: Number(r.budget),
+        costPerUnit: Math.round(Number(r.budget) / Math.max(1, Number(r.units))),
+        status: r.status,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

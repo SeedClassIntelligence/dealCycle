@@ -489,6 +489,15 @@ export const devosApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  getHistoricalBenchmarks: () =>
+    apiFetch<{
+      projectCount: number;
+      totalUnits: number;
+      totalBudget: number;
+      avgCostPerUnit: number;
+      estHardPsf: number;
+      projects: any[];
+    }>('/api/market-qap/historical-benchmarks'),
   getCycleModels: () =>
     apiFetch<{
       configured: boolean;

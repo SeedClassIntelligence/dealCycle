@@ -59,6 +59,15 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
   const [pupmLines, setPupmLines] = useState(DEFAULT_PUPM_LINES);
   const [pmValidated, setPmValidated] = useState(false);
   const [pmSigner, setPmSigner] = useState('');
+  const [comps, setComps] = useState([
+    { id: 'c1', name: 'Downtown Workforce Lofts (Comp A)', units: 160, occPct: 96, rent1: 1120, rent2: 1340, tier: '60% AMI LIHTC' },
+    { id: 'c2', name: 'Maryland Corridor Commons (Comp B)', units: 120, occPct: 94, rent1: 1460, rent2: 1725, tier: 'Market Rate' },
+    { id: 'c3', name: 'Eastside Senior & Family (Comp C)', units: 180, occPct: 98, rent1: 1050, rent2: 1260, tier: '50%–60% AMI' },
+  ]);
+  const [compName, setCompName] = useState('');
+  const [compOcc, setCompOcc] = useState(95);
+  const [compRent1, setCompRent1] = useState(1150);
+  const [compRent2, setCompRent2] = useState(1380);
 
   // TAB 2: Upload-Any-State QAP Analyzer + Side-by-Side PDF Reviewer
   const [qapProfiles, setQapProfiles] = useState<any[]>([]);
@@ -452,6 +461,71 @@ export const MarketQapIntelligencePage: React.FC<Props> = ({ onStatus, onError }
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Comparable Properties & Competitor Occupancy Table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-white text-sm">Comparable Properties &amp; Competitor Occupancy</div>
+                <div className="text-[11px] text-slate-400">
+                  Avg Comp Occupancy:{' '}
+                  <strong className="text-emerald-300 font-mono">
+                    {Math.round(comps.reduce((s, c) => s + c.occPct, 0) / Math.max(1, comps.length))}%
+                  </strong>{' '}
+                  · Avg 1BR:{' '}
+                  <strong className="text-white font-mono">
+                    {fmtUsd(comps.reduce((s, c) => s + c.rent1, 0) / Math.max(1, comps.length))}
+                  </strong>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input value={compName} onChange={(e) => setCompName(e.target.value)} placeholder="Comp property name" className="bg-slate-950 border border-slate-800 rounded px-2.5 py-1 text-slate-200 w-44" />
+                <input type="number" value={compOcc} onChange={(e) => setCompOcc(Number(e.target.value) || 95)} placeholder="Occ%" className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono w-16" />
+                <input type="number" value={compRent1} onChange={(e) => setCompRent1(Number(e.target.value) || 0)} placeholder="1BR$" className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono w-20" />
+                <input type="number" value={compRent2} onChange={(e) => setCompRent2(Number(e.target.value) || 0)} placeholder="2BR$" className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono w-20" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!compName.trim()) return;
+                    setComps((prev) => [
+                      ...prev,
+                      { id: `c_${Date.now()}`, name: compName.trim(), units: 120, occPct: compOcc, rent1: compRent1, rent2: compRent2, tier: 'Market / LIHTC' },
+                    ]);
+                    setCompName('');
+                    onStatus('Added comparable property to Market Analysis.');
+                  }}
+                  className="px-3 py-1 rounded bg-emerald-400 text-slate-950 font-bold cursor-pointer"
+                >
+                  + Add Comp
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                    <th className="py-2 pr-3">Comparable Property</th>
+                    <th className="py-2 pr-3">Segment</th>
+                    <th className="py-2 pr-3 text-right">Occupancy</th>
+                    <th className="py-2 pr-3 text-right">1BR Rent</th>
+                    <th className="py-2 text-right">2BR Rent</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 font-mono">
+                  {comps.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-2 pr-3 font-sans font-semibold text-white">{c.name}</td>
+                      <td className="py-2 pr-3 font-sans text-slate-400">{c.tier}</td>
+                      <td className="py-2 pr-3 text-right text-emerald-300">{c.occPct}%</td>
+                      <td className="py-2 pr-3 text-right text-slate-200">{fmtUsd(c.rent1)}</td>
+                      <td className="py-2 text-right text-slate-200">{fmtUsd(c.rent2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
