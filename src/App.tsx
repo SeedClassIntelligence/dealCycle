@@ -21,6 +21,7 @@ import { LiveBackendWorkspace } from './components/LiveBackendWorkspace';
 import { DealCycleFunnel } from './components/DealCycleFunnel';
 import { CycleAgentDrawer } from './components/CycleAgentDrawer';
 import { FeedbackWidget } from './components/FeedbackWidget';
+import { PartnerSignPortal } from './components/PartnerSignPortal';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { calculateTotalUses } from './utils/underwritingCalculators';
@@ -83,6 +84,7 @@ const OPEN_PREVIEW_USER: DevosUser = {
 
 export default function App() {
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const signEnvelopeParam = params?.get('sign') || '';
   const inviteTokenParam = params?.get('invite') || '';
   const hasInviteParam = Boolean(inviteTokenParam);
   const hasPublicIntakeParam = params?.get('portal') === 'intake';
@@ -429,6 +431,11 @@ export default function App() {
       console.warn('[DealCycle] Public intake sync skipped:', err);
     }
   };
+
+  // DIRECT PARTNER E-SIGNATURE PORTAL (?sign=<envelopeId>) — bypasses private preview gate so external partners can execute directly
+  if (signEnvelopeParam) {
+    return <PartnerSignPortal envelopeId={signEnvelopeParam} />;
+  }
 
   // PRIVATE PARTNER PASSCODE GATE: Blocks entire site until passcode is entered
   if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {

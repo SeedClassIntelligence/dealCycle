@@ -119,4 +119,92 @@ router.post('/requests', async (req, res, next) => {
   }
 });
 
+// ── Direct Partner E-Signature Portal (Unauthenticated Link ?sign=<id>) ──
+router.get('/sign/:id', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, document_title, document_type, document_body,
+              signer_name, signer_email, signer_role, status,
+              signature_mode, signature_data, document_hash, signed_at, created_at
+       FROM document_signatures
+       WHERE id = $1`,
+      [req.params.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Signature envelope not found or link has expired.' });
+    }
+    res.json({ signature: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sign/:id', async (req, res, next) => {
+  try {
+    const { signatureMode, signatureData, signerName } = req.body || {};
+    if (!signatureData || !String(signatureData).trim()) {
+      return res.status(400).json({ error: 'A typed or drawn signature is required to execute this agreement.' });
+    }
+
+    const existing = await query(
+      'SELECT * FROM document_signatures WHERE id = $1',
+      [req.params.id]
+    );
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ error: 'Signature envelope not found.' });
+    }
+    const doc = existing.rows[0];
+    if (doc.status === 'SIGNED') {
+      return res.status(409).json({ error: 'This agreement has already been executed and sealed.' });
+    }
+
+    const finalSignerName = signerName && String(signerName).trim()
+      ? String(signerName).trim()
+      : doc.signer_name;
+    const signedAt = new Date().toISOString();
+    const signerIp = String(
+      req.headers['cf-connecting-ip'] ||
+      req.headers['x-forwarded-for'] ||
+      req.socket?.remoteAddress ||
+      'unknown'
+    ).split(',')[0].trim();
+    const mode = signatureMode === 'DRAWN' ? 'DRAWN' : 'TYPED';
+
+    const documentHash = crypto
+      .createHash('sha256')
+      .update(`${doc.id}|${doc.document_title}|${doc.document_body}|${finalSignerName}|${doc.signer_email}|${signedAt}|${mode}`)
+      .digest('hex');
+
+    const { rows } = await query(
+      `UPDATE document_signatures
+       SET signer_name = $1,
+           signature_mode = $2,
+           signature_data = $3,
+           status = 'SIGNED',
+           document_hash = $4,
+           signer_ip = $5,
+           signed_at = $6
+       WHERE id = $7
+       RETURNING id, document_title, document_type, document_body,
+                 signer_name, signer_email, signer_role, status,
+                 signature_mode, signature_data, document_hash, signed_at, created_at`,
+      [finalSignerName, mode, String(signatureData), documentHash, signerIp, signedAt, doc.id]
+    );
+
+    await notifyOwnerByEmail({
+      id: rows[0].id,
+      request_type: 'AGREEMENT_SIGNED',
+      organization_name: rows[0].document_title,
+      contact_name: rows[0].signer_name,
+      contact_email: rows[0].signer_email,
+      role_or_segment: rows[0].signer_role,
+      notes: `Executed in-platform via DealCycle Partner Signing Link.\nSHA-256 Seal: ${rows[0].document_hash}\nSigned At: ${rows[0].signed_at}`,
+    });
+
+    res.json({ signature: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

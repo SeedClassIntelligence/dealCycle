@@ -102,13 +102,19 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
   const [taskReply, setTaskReply] = useState('');
   const [taskNotes, setTaskNotes] = useState<Record<string, { sender: string; text: string }[]>>({});
 
-  // Permits: + Add Permit modal + selected permit for Correction Items panel
+  // Permits: + Add Permit modal + selected permit for Correction Items panel + 10-Day Notice to Cure
   const [showAddPermit, setShowAddPermit] = useState(false);
   const [pmName, setPmName] = useState('');
   const [pmJurisdiction, setPmJurisdiction] = useState('City of Las Vegas — Bldg');
   const [pmType, setPmType] = useState('Building');
   const [selectedPermitId, setSelectedPermitId] = useState<string | null>(null);
   const [newCorrectionText, setNewCorrectionText] = useState('');
+  const [showCureForm, setShowCureForm] = useState(false);
+  const [curePartnerName, setCurePartnerName] = useState('');
+  const [curePartnerEmail, setCurePartnerEmail] = useState('');
+  const [curePartnerRole, setCurePartnerRole] = useState('Civil Engineer');
+  const [cureEnvelopeLink, setCureEnvelopeLink] = useState('');
+  const [sendingCure, setSendingCure] = useState(false);
 
   // Contracts: + Upload Contract modal + selected contract detail panel
   const [showAddContract, setShowAddContract] = useState(false);
@@ -1133,10 +1139,128 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
         {/* Dedicated Numbered Correction Items Card Below Table (Amber Left Accent) */}
         {activePermit && (
           <div className="bg-slate-900 border border-slate-800 border-l-4 border-l-amber-400 rounded-xl p-5 space-y-3">
-            <div className="font-bold text-white text-sm flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-amber-400" />
-              <span>{activePermit.name} — Correction Items</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-white text-sm flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-amber-400" />
+                <span>{activePermit.name} — Correction Items</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCureForm(!showCureForm);
+                  setCureEnvelopeLink('');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-bold text-[11px] flex items-center gap-1.5 cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" /> Issue 10-Day Notice to Cure
+              </button>
             </div>
+
+            {showCureForm && (
+              <div className="bg-slate-950 border border-rose-500/30 rounded-xl p-4 space-y-3">
+                <div className="text-[11px] text-rose-200 font-semibold">
+                  Put the responsible Civil Engineer / Architect on a formal SHA-256 documented 10-Day Cure Clock for <span className="text-white">{activePermit.name}</span>:
+                </div>
+                {cureEnvelopeLink ? (
+                  <div className="space-y-2">
+                    <div className="text-emerald-300 font-semibold text-xs">
+                      ✓ 10-Day Notice to Cure created &amp; partner signing link copied!
+                    </div>
+                    <div className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 font-mono text-[11px] text-emerald-300 break-all">
+                      {cureEnvelopeLink}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(cureEnvelopeLink).catch(() => {});
+                          onStatus('10-Day Notice signing link copied.');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer"
+                      >
+                        Copy Link
+                      </button>
+                      <a
+                        href={`mailto:${encodeURIComponent(curePartnerEmail)}?subject=${encodeURIComponent(`[FORMAL 10-DAY NOTICE TO CURE] ${activePermit.name} (${activePermit.jurisdiction})`)}&body=${encodeURIComponent(`Hi ${curePartnerName},\n\nPlease review and acknowledge the Formal 10-Day Notice to Cure regarding overdue permit deliverables on ${activePermit.name} (${activePermit.jurisdiction}) via this secure DealCycle link:\n\n${cureEnvelopeLink}\n\nThank you,\nDevelopment Team`)}`}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold"
+                      >
+                        Email Partner Notice
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!curePartnerName.trim() || !curePartnerEmail.trim()) return;
+                      setSendingCure(true);
+                      onError('');
+                      try {
+                        const openItems = (activePermit.corrections || [])
+                          .filter((c: any) => c.status !== 'complete')
+                          .map((c: any, i: number) => `${i + 1}. ${c.text || c.item || c.description}`)
+                          .join('\n');
+                        const body = `FORMAL 10-DAY NOTICE TO CURE PERMIT & SCHEDULE DEFAULT\n\nProject: ${activeProject?.name || 'Active Development'}\nPermit: ${activePermit.name} (${activePermit.jurisdiction})\nStatus: ${activePermit.status}\n\nOPEN PLAN-CHECK / PERMIT ITEMS REQUIRING IMMEDIATE ACTION:\n${openItems || 'All pending permit submittal and plan-check deliverables.'}\n\n1. REQUIRED CURE (10 CALENDAR DAYS): Within ten (10) calendar days, ${curePartnerName.trim()} (${curePartnerRole}) must deliver complete, stamped municipal resubmittals and upload native CAD/Civil/Revit working files to DealCycle.\n2. REMEDIES: Failure to cure within 10 calendar days entitles Developer to terminate for cause, transfer work product to a replacement consultant, and offset carrying-cost delay damages.`;
+                        const res = await devosApi.createSignatureEnvelope({
+                          projectId: selectedProjectId || undefined,
+                          documentTitle: `10-Day Notice to Cure — ${activePermit.name}`,
+                          documentType: 'Formal 10-Day Notice to Cure',
+                          documentBody: body,
+                          signerName: curePartnerName.trim(),
+                          signerEmail: curePartnerEmail.trim(),
+                          signerRole: curePartnerRole,
+                        });
+                        const link = `${window.location.origin}/?sign=${encodeURIComponent(res.signature.id)}`;
+                        setCureEnvelopeLink(link);
+                        navigator.clipboard?.writeText(link).catch(() => {});
+                        onStatus(`10-Day Notice to Cure issued for ${activePermit.name} — saved in E-Signatures & link copied.`);
+                      } catch (err: any) {
+                        onError(err?.message || 'Failed to issue 10-Day Notice to Cure');
+                      } finally {
+                        setSendingCure(false);
+                      }
+                    }}
+                    className="grid sm:grid-cols-3 gap-2.5"
+                  >
+                    <input
+                      required
+                      value={curePartnerName}
+                      onChange={(e) => setCurePartnerName(e.target.value)}
+                      placeholder="Partner / Engineer Name"
+                      className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                    />
+                    <input
+                      required
+                      type="email"
+                      value={curePartnerEmail}
+                      onChange={(e) => setCurePartnerEmail(e.target.value)}
+                      placeholder="Partner Email"
+                      className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                    />
+                    <select
+                      value={curePartnerRole}
+                      onChange={(e) => setCurePartnerRole(e.target.value)}
+                      className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                    >
+                      <option>Civil Engineer</option>
+                      <option>Architect</option>
+                      <option>MEP / Structural Engineer</option>
+                      <option>General Contractor</option>
+                    </select>
+                    <div className="sm:col-span-3 flex justify-end gap-2">
+                      <button type="button" onClick={() => setShowCureForm(false)} className="px-3 py-1.5 text-slate-400 cursor-pointer">Cancel</button>
+                      <button
+                        type="submit"
+                        disabled={sendingCure}
+                        className="px-4 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {sendingCure ? 'Issuing…' : 'Generate SHA-256 Notice & Link'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
             {Array.isArray(activePermit.corrections) && activePermit.corrections.length > 0 ? (
               <div className="divide-y divide-slate-800/80">
                 {activePermit.corrections.map((c: any, idx: number) => (

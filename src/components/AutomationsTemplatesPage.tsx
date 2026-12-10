@@ -12,6 +12,11 @@ import {
   Printer,
   Send,
   RotateCcw,
+  Upload,
+  Copy,
+  Mail,
+  Trash2,
+  FileCheck2,
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { announceTabGuide } from '../utils/cycleAudioGuide';
@@ -21,6 +26,88 @@ interface Props {
   onStatus: (msg: string) => void;
   onError: (msg: string) => void;
 }
+
+const LEGAL_ONBOARDING_TEMPLATES = [
+  {
+    id: 'partner-mutual-nda',
+    category: 'LEGAL_AGREEMENT',
+    name: 'Mutual NDA & Non-Circumvention Agreement',
+    role: 'All Partners',
+    desc: 'Required before any partner accesses site plans, proformas, land-owner contacts, or QAP strategy. Prohibits circumvention of the Developer for 24 months.',
+    filename: 'DealCycle_Mutual_NDA_NonCircumvention.txt',
+    content: `MUTUAL NON-DISCLOSURE & NON-CIRCUMVENTION AGREEMENT (NDA)
+
+This Mutual Non-Disclosure and Non-Circumvention Agreement ("Agreement") is entered into inside DealCycle between the Developer / Sponsor Organization ("Disclosing Party") and the undersigned Partner / Consultant / Subcontractor ("Receiving Party").
+
+1. CONFIDENTIAL INFORMATION: Includes all site addresses, parcel data, owner identities, LIHTC/financing proformas, architectural/civil drawings, QAP scoring models, investor/lender contacts, and development budgets shared on or off the DealCycle platform.
+2. STRICT NON-CIRCUMVENTION (24 MONTHS): Receiving Party shall not directly or indirectly contact, solicit, negotiate with, or enter into any transaction with any landowner, broker, municipality, equity syndicator, or lender introduced by Disclosing Party without prior written consent.
+3. WORK PRODUCT PROTECTION: Receiving Party shall not copy, redistribute, or reuse Disclosing Party's deal structures, site studies, or drawings for any competing project.
+4. EQUITABLE RELIEF: Breach entitles Disclosing Party to immediate injunctive relief, recovery of reasonable attorneys' fees, and removal from the project.`,
+  },
+  {
+    id: 'architect-engineer-mou-sla',
+    category: 'LEGAL_AGREEMENT',
+    name: 'Architect / Civil Engineer MOU & Performance SLA',
+    role: 'Architect & Civil',
+    desc: 'Prevents stalled designs and permit holdups. Locks in fixed milestone deadlines, 10-day cure period, and Developer ownership of native CAD/Revit files upon payment.',
+    filename: 'DealCycle_Architect_Civil_MOU_Performance_SLA.txt',
+    content: `MEMORANDUM OF UNDERSTANDING (MOU) & DESIGN/ENGINEERING PERFORMANCE SLA
+
+This Performance SLA governs all architectural, civil, structural, and MEP services performed for the Project.
+
+1. BINDING MILESTONE SCHEDULE & PLAN-CHECK SLA:
+   - Schematic Design / Site Plan: Delivered per DealCycle Schedule Milestone.
+   - Municipal Plan-Check Correction Responses: Partner MUST submit complete, stamped revisions within ten (10) business days of receiving city correction comments.
+2. IP, CAD & REVIT FILE OWNERSHIP (ANTI-HOSTAGE CLAUSE): Upon payment for completed milestone phases, Developer owns full, irrevocable license and possession of all native CAD (.dwg), Revit (.rvt), Civil 3D, PDF, and stamped plan sets. Partner may NOT withhold native working files to stall permitting or financing.
+3. 10-DAY NOTICE TO CURE & TERMINATION FOR CAUSE: If Partner misses any committed deliverable or permit resubmittal deadline by more than five (5) business days, Developer may issue a Formal 10-Day Notice to Cure inside DealCycle. Failure to cure within ten (10) calendar days entitles Developer to immediately terminate for cause, transfer all work product to a replacement firm, and offset delay damages against unpaid invoices.
+4. MILESTONE-GATED BILLING: Invoices are payable only upon verified milestone delivery and valid Conditional/Unconditional Lien Waivers.`,
+  },
+  {
+    id: 'partner-onboarding-packet',
+    category: 'LEGAL_AGREEMENT',
+    name: 'Partner Onboarding & Compliance Packet (W-9, COI, E&O)',
+    role: 'All Partners',
+    desc: 'Single upfront onboarding sign-off certifying active license, W-9, General Liability COI, Professional E&O insurance, and milestone-gated invoicing rules.',
+    filename: 'DealCycle_Partner_Onboarding_Compliance_Packet.txt',
+    content: `PARTNER ONBOARDING, INSURANCE & COMPLIANCE CERTIFICATION
+
+Before commencing work or submitting any invoice on a DealCycle project, the undersigned Partner certifies and agrees to the following mandatory onboarding controls:
+
+1. TAX & LICENSING COMPLIANCE: Partner holds an active, unencumbered state professional/contractor license in good standing and has submitted a current IRS Form W-9 to the Project Vault.
+2. INSURANCE REQUIREMENTS: Partner maintains active Commercial General Liability ($1M/$2M minimum) and Professional Liability / Errors & Omissions ($1M minimum for Architects/Engineers) naming Developer as Additional Insured.
+3. IN-PLATFORM ACCOUNTABILITY: All plan-check corrections, RFIs, milestone deliverables, and invoices must be submitted through DealCycle with full audit timestamps.
+4. PAYMENT GATE: No invoice will be approved for lender draw disbursement without verified milestone completion and executed Conditional/Unconditional Lien Waivers.`,
+  },
+  {
+    id: 'formal-10day-notice-to-cure',
+    category: 'LEGAL_AGREEMENT',
+    name: 'Formal 10-Day Notice to Cure / Schedule Default',
+    role: 'Developer / PM',
+    desc: 'Enforceable written notice putting a non-performing architect, civil engineer, or subcontractor on a documented 10-day cure clock before termination & file handover.',
+    filename: 'DealCycle_Formal_10Day_Notice_to_Cure.txt',
+    content: `FORMAL 10-DAY NOTICE TO CURE SCHEDULE DEFAULT & DEMAND FOR DELIVERABLES
+
+NOTICE IS HEREBY GIVEN that the undersigned Partner is in material schedule default on the referenced Development Project due to missed deliverables and/or overdue municipal permit resubmittals.
+
+1. REQUIRED CURE ACTION (10 CALENDAR DAYS): Within ten (10) calendar days of receipt of this Notice, Partner must deliver: (a) complete, code-compliant stamped responses to all open municipal plan-check / SOW items, and (b) a written recovery schedule signed by Partner's Principal-in-Charge.
+2. PRESERVATION OF WORK PRODUCT: Partner shall immediately upload all current native CAD/Revit/Civil working files and calculations to the DealCycle Project Vault.
+3. REMEDIES UPON FAILURE TO CURE: Failure to cure within ten (10) calendar days will result in immediate termination for cause, suspension of pending invoice disbursements, transfer of the scope to a replacement consultant, and reservation of all Developer rights to recover carrying-cost delay damages.`,
+  },
+  {
+    id: 'subcontractor-msa',
+    category: 'LEGAL_AGREEMENT',
+    name: 'Master Subcontractor Services Agreement (MSA)',
+    role: 'GC & Subcontractors',
+    desc: 'Standard Master Agreement for plumbing, electrical, framing, concrete, and trade partners covering schedule compliance, safety, lien waivers, and retainage.',
+    filename: 'DealCycle_Master_Subcontractor_Agreement.txt',
+    content: `MASTER SUBCONTRACTOR SERVICES AGREEMENT (MSA)
+
+1. SCOPE & SCHEDULE: Subcontractor shall furnish all labor, materials, tools, and supervision required to execute each issued Work Order in strict adherence to the Master Construction Schedule. Time is of the essence.
+2. SAFETY & COMPLIANCE: Subcontractor shall comply with all OSHA regulations, municipal building codes, and HUD Section 3 / Prevailing Wage reporting requirements where applicable.
+3. PROGRESS BILLING & RETAINAGE: Pay applications must be submitted via DealCycle with AIA G702/G703 SOV breakdown, 10% retainage, and executed Conditional Lien Waivers.
+4. DEFAULT & SUPPLEMENTATION: If Subcontractor fails to staff the project adequately or cure defective work within 72 hours of written notice, GC/Developer may supplement labor and deduct actual costs from the subcontract balance.`,
+  },
+];
 
 const STARTER_TEMPLATES = [
   {
@@ -80,6 +167,11 @@ const STARTER_TEMPLATES = [
 ];
 
 const ESIGN_PRESETS: Record<string, string> = {
+  'Mutual NDA & Non-Circumvention': LEGAL_ONBOARDING_TEMPLATES[0].content,
+  'Architect / Civil MOU & SLA': LEGAL_ONBOARDING_TEMPLATES[1].content,
+  'Partner Onboarding Compliance Packet': LEGAL_ONBOARDING_TEMPLATES[2].content,
+  'Formal 10-Day Notice to Cure': LEGAL_ONBOARDING_TEMPLATES[3].content,
+  'Master Subcontractor MSA': LEGAL_ONBOARDING_TEMPLATES[4].content,
   'Conditional Lien Waiver':
     'Upon receipt by the undersigned of a check or wire in the approved draw amount, and when properly endorsed and paid by the bank upon which it is drawn, this document becomes effective to release any mechanic\'s lien, stop payment notice, or bond right the undersigned has on the referenced real estate development project through the current draw period.',
   'Unconditional Lien Waiver':
@@ -89,6 +181,20 @@ const ESIGN_PRESETS: Record<string, string> = {
   'Subcontractor SOW Agreement':
     'The Subcontractor agrees to furnish all labor, materials, supervision, insurance certificates, and permits necessary to complete the defined Scope of Work in strict compliance with project schedules, safety standards, and municipal building codes.',
 };
+
+function buildPartnerSignUrl(envelopeId: string) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://dealcycle.co';
+  return `${origin}/?sign=${encodeURIComponent(envelopeId)}`;
+}
+
+function buildPartnerMailto(sig: any) {
+  const link = buildPartnerSignUrl(sig.id);
+  const subject = encodeURIComponent(`[Action Required] Please Review & E-Sign: ${sig.document_title}`);
+  const body = encodeURIComponent(
+    `Hi ${sig.signer_name || 'Partner'},\n\nPlease review and electronically sign "${sig.document_title}" (${sig.document_type}) directly inside DealCycle using this secure link:\n\n${link}\n\nNo account or printing/re-uploading is required — once signed, both parties receive the cryptographically sealed SHA-256 PDF certificate.\n\nThank you,\nDealCycle Project Team`
+  );
+  return `mailto:${encodeURIComponent(sig.signer_email || '')}?subject=${subject}&body=${body}`;
+}
 
 function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -176,16 +282,40 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
 
+  // Custom Organization Templates + Send-to-Partner E-Sign Modal
+  const [customTemplates, setCustomTemplates] = useState<any[]>([]);
+  const [showUploadTpl, setShowUploadTpl] = useState(false);
+  const [newTplName, setNewTplName] = useState('');
+  const [newTplRole, setNewTplRole] = useState('All Partners');
+  const [newTplCategory, setNewTplCategory] = useState<'LEGAL_AGREEMENT' | 'SPREADSHEET'>('LEGAL_AGREEMENT');
+  const [newTplDesc, setNewTplDesc] = useState('');
+  const [newTplContent, setNewTplContent] = useState('');
+  const [newTplFilename, setNewTplFilename] = useState('');
+
+  const [sendTemplateModal, setSendTemplateModal] = useState<{
+    name: string;
+    role: string;
+    content: string;
+  } | null>(null);
+  const [partnerName, setPartnerName] = useState('');
+  const [partnerEmail, setPartnerEmail] = useState('');
+  const [partnerRole, setPartnerRole] = useState('Architect / Engineer');
+  const [sendBody, setSendBody] = useState('');
+  const [sentEnvelope, setSentEnvelope] = useState<any | null>(null);
+  const [sendingEnvelope, setSendingEnvelope] = useState(false);
+
   const loadAll = async (pid?: string) => {
     try {
-      const [tplRes, pList, logRes] = await Promise.all([
+      const [tplRes, pList, logRes, customTplRes] = await Promise.all([
         devosApi.listAutomationTemplates().catch(() => ({ templates: [] })),
         devosApi.listProjects().catch(() => []),
         devosApi.listWebhookLogs().catch(() => ({ logs: [] })),
+        devosApi.listCustomTemplates().catch(() => ({ templates: [] })),
       ]);
       const tpls = tplRes?.templates || [];
       setTemplates(tpls);
       setWebhookLogs(logRes?.logs || []);
+      setCustomTemplates(customTplRes?.templates || []);
       const n8n = tpls.find((t: any) => t.key === 'n8n_webhook_bridge');
       if (n8n?.webhookUrl && !webhookInput) setWebhookInput(n8n.webhookUrl);
 
@@ -405,6 +535,96 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
     onStatus(`Exported ${invoices.length} invoice(s) to QuickBooks / Yardi CSV.`);
   };
 
+  const handleUploadTemplateFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setNewTplFilename(file.name);
+    if (!newTplName) setNewTplName(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+    try {
+      const text = await file.text();
+      setNewTplContent(text.slice(0, 40000));
+      onStatus(`Loaded "${file.name}" — review and click Save Template to add to your team library.`);
+    } catch {
+      onError('Could not read file text. Paste the agreement text directly below.');
+    }
+  };
+
+  const handleSaveCustomTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTplName.trim() || !newTplContent.trim()) return;
+    onError('');
+    try {
+      await devosApi.createCustomTemplate({
+        name: newTplName.trim(),
+        role: newTplRole,
+        category: newTplCategory,
+        description: newTplDesc.trim() || 'Custom organization template saved in PostgreSQL.',
+        filename: newTplFilename || undefined,
+        content: newTplContent.trim(),
+      });
+      setNewTplName('');
+      setNewTplDesc('');
+      setNewTplContent('');
+      setNewTplFilename('');
+      setShowUploadTpl(false);
+      await loadAll(selectedProjectId);
+      onStatus('Custom template saved to PostgreSQL — ready to send to partners for in-platform E-Sign.');
+    } catch (err: any) {
+      onError(err?.message || 'Failed to save custom template');
+    }
+  };
+
+  const handleDeleteCustomTemplate = async (id: string, name: string) => {
+    try {
+      await devosApi.deleteCustomTemplate(id);
+      await loadAll(selectedProjectId);
+      onStatus(`Removed custom template "${name}".`);
+    } catch (err: any) {
+      onError(err?.message || 'Failed to delete template');
+    }
+  };
+
+  const handleOpenSendTemplate = (tpl: { name: string; role: string; content: string }) => {
+    setSendTemplateModal(tpl);
+    setSendBody(tpl.content);
+    setPartnerRole(tpl.role || 'Architect / Engineer');
+    setPartnerName('');
+    setPartnerEmail('');
+    setSentEnvelope(null);
+  };
+
+  const handleCreatePartnerEnvelope = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sendTemplateModal || !partnerName.trim() || !partnerEmail.trim()) return;
+    setSendingEnvelope(true);
+    onError('');
+    try {
+      const res = await devosApi.createSignatureEnvelope({
+        projectId: selectedProjectId || undefined,
+        documentTitle: `${sendTemplateModal.name} — ${activeProjectName}`,
+        documentType: sendTemplateModal.name,
+        documentBody: sendBody.trim(),
+        signerName: partnerName.trim(),
+        signerEmail: partnerEmail.trim(),
+        signerRole: partnerRole,
+      });
+      const env = res?.signature;
+      setSentEnvelope(env);
+      await loadAll(selectedProjectId);
+      const link = buildPartnerSignUrl(env.id);
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch {
+        // ignore clipboard denial
+      }
+      onStatus(`E-Sign envelope created for ${partnerName.trim()} — direct partner signing link copied!`);
+    } catch (err: any) {
+      onError(err?.message || 'Failed to create partner e-sign envelope');
+    } finally {
+      setSendingEnvelope(false);
+    }
+  };
+
   const roles = ['ALL', ...Array.from(new Set(templates.map((t) => t.role)))];
   const filteredTemplates = roleFilter === 'ALL' ? templates : templates.filter((t) => t.role === roleFilter);
   const activeProjectName = projects.find((p) => p.id === selectedProjectId)?.name || 'Portfolio Workspace';
@@ -452,7 +672,7 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
           { id: 'automations', label: `1. Role Automations (${templates.filter((t) => t.enabled).length} Active)`, icon: Zap },
           { id: 'invoices', label: `2. Vendor Invoices (${invoices.length})`, icon: Receipt },
           { id: 'esign', label: `3. Native E-Signatures (${signatures.length})`, icon: PenTool },
-          { id: 'templates', label: `4. Starter Templates (${STARTER_TEMPLATES.length})`, icon: FileSpreadsheet },
+          { id: 'templates', label: `4. Legal & Starter Templates (${LEGAL_ONBOARDING_TEMPLATES.length + STARTER_TEMPLATES.length + customTemplates.length})`, icon: FileSpreadsheet },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -868,7 +1088,23 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
                       </div>
                     </div>
                   ) : (
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        onClick={() => {
+                          const link = buildPartnerSignUrl(s.id);
+                          navigator.clipboard?.writeText(link).catch(() => {});
+                          onStatus(`Partner signing link copied for ${s.signer_name} (${link})`);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3 text-emerald-400" /> Copy Partner Link
+                      </button>
+                      <a
+                        href={buildPartnerMailto(s)}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1"
+                      >
+                        <Mail className="w-3 h-3 text-sky-400" /> Email Partner
+                      </a>
                       <button
                         onClick={() => {
                           setSigningDoc(s);
@@ -878,7 +1114,7 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
                         }}
                         className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
                       >
-                        <PenTool className="w-3.5 h-3.5" /> Review &amp; Sign Now
+                        <PenTool className="w-3.5 h-3.5" /> Sign Now
                       </button>
                     </div>
                   )}
@@ -889,29 +1125,313 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
         </div>
       )}
 
-      {/* TAB 4: 1-CLICK PRE-BUILT STARTER TEMPLATES */}
+      {/* TAB 4: PARTNER ONBOARDING AGREEMENTS, CUSTOM UPLOADS & STARTER TEMPLATES */}
       {subTab === 'templates' && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {STARTER_TEMPLATES.map((t) => (
-            <div key={t.id} className="bg-slate-900 border border-slate-800 hover:border-emerald-500/40 rounded-xl p-5 flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">
-                  {t.role}
-                </span>
-                <div className="font-bold text-white text-sm">{t.name}</div>
-                <p className="text-slate-400 leading-relaxed">{t.desc}</p>
-              </div>
-              <button
-                onClick={() => {
-                  downloadCsv(t.filename, t.content);
-                  onStatus(`Downloaded "${t.name}" starter template.`);
-                }}
-                className="w-full py-2 rounded-lg bg-slate-950 hover:bg-emerald-400 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" /> 1-Click Download Template
-              </button>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-slate-400 max-w-2xl">
+              Send NDAs, Architect/Engineer Performance SLAs, Onboarding Packets, and 10-Day Cure Notices directly to partners for <span className="text-emerald-300 font-semibold">in-platform SHA-256 E-Sign</span> (no download-sign-reupload loop), or upload your own firm templates.
             </div>
-          ))}
+            <button
+              onClick={() => setShowUploadTpl(!showUploadTpl)}
+              className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" /> Upload / Add Custom Template
+            </button>
+          </div>
+
+          {showUploadTpl && (
+            <form onSubmit={handleSaveCustomTemplate} className="bg-slate-900 border border-emerald-500/40 rounded-xl p-4 space-y-3">
+              <div className="font-bold text-white text-sm">Add Custom Organization Template (Saved in PostgreSQL)</div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <input
+                  required
+                  value={newTplName}
+                  onChange={(e) => setNewTplName(e.target.value)}
+                  placeholder="Template Name (e.g., Civil Engineer Milestone SLA)"
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                />
+                <select
+                  value={newTplRole}
+                  onChange={(e) => setNewTplRole(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                >
+                  <option>All Partners</option>
+                  <option>Architect &amp; Civil</option>
+                  <option>GC &amp; Subcontractors</option>
+                  <option>Developer / PM</option>
+                  <option>Lender &amp; Syndicator</option>
+                </select>
+                <select
+                  value={newTplCategory}
+                  onChange={(e) => setNewTplCategory(e.target.value as any)}
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                >
+                  <option value="LEGAL_AGREEMENT">Legal Agreement (E-Sign Ready)</option>
+                  <option value="SPREADSHEET">Operational Spreadsheet / Checklist</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  value={newTplDesc}
+                  onChange={(e) => setNewTplDesc(e.target.value)}
+                  placeholder="Short description of when the team should use this template..."
+                  className="flex-1 min-w-[220px] bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                />
+                <label className="px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5" /> Load .txt / .md / .csv File
+                  <input type="file" accept=".txt,.md,.csv" onChange={handleUploadTemplateFile} className="hidden" />
+                </label>
+              </div>
+              <textarea
+                required
+                rows={5}
+                value={newTplContent}
+                onChange={(e) => setNewTplContent(e.target.value)}
+                placeholder="Paste agreement clauses or upload a file above..."
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono text-[11px]"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowUploadTpl(false)} className="px-3 py-1.5 text-slate-400 cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer">Save to Template Library</button>
+              </div>
+            </form>
+          )}
+
+          {/* Custom Organization Templates */}
+          {customTemplates.length > 0 && (
+            <div className="space-y-3">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                Your Organization Templates ({customTemplates.length})
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {customTemplates.map((ct) => (
+                  <div key={ct.id} className="bg-slate-900 border border-emerald-500/30 rounded-xl p-5 flex flex-col justify-between space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                          {ct.role} · Custom
+                        </span>
+                        <button
+                          onClick={() => handleDeleteCustomTemplate(ct.id, ct.name)}
+                          className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                          title="Delete custom template"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="font-bold text-white text-sm">{ct.name}</div>
+                      <p className="text-slate-400 leading-relaxed">{ct.description || 'Custom firm template.'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleOpenSendTemplate({ name: ct.name, role: ct.role, content: ct.content })}
+                        className="flex-1 py-2 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Send for E-Sign
+                      </button>
+                      <button
+                        onClick={() => {
+                          downloadCsv(ct.filename || `${ct.name}.txt`, ct.content);
+                          onStatus(`Downloaded "${ct.name}".`);
+                        }}
+                        className="px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer"
+                        title="Download copy"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Partner Onboarding & Accountability Legal Agreements */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+              <FileCheck2 className="w-4 h-4" />
+              Partner Onboarding &amp; Accountability Agreements ({LEGAL_ONBOARDING_TEMPLATES.length}) — In-Platform E-Sign Ready
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {LEGAL_ONBOARDING_TEMPLATES.map((t) => (
+                <div key={t.id} className="bg-slate-900 border border-slate-800 hover:border-emerald-500/40 rounded-xl p-5 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">
+                        {t.role}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[9px] uppercase">
+                        E-Sign Ready
+                      </span>
+                    </div>
+                    <div className="font-bold text-white text-sm">{t.name}</div>
+                    <p className="text-slate-400 leading-relaxed">{t.desc}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleOpenSendTemplate({ name: t.name, role: t.role, content: t.content })}
+                      className="flex-1 py-2 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Send to Partner
+                    </button>
+                    <button
+                      onClick={() => {
+                        downloadCsv(t.filename, t.content);
+                        onStatus(`Downloaded "${t.name}" blank copy.`);
+                      }}
+                      className="px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                      title="Download blank copy"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Operational Spreadsheets & Checklists */}
+          <div className="space-y-3">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+              Operational Spreadsheets &amp; Checklists ({STARTER_TEMPLATES.length})
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {STARTER_TEMPLATES.map((t) => (
+                <div key={t.id} className="bg-slate-900 border border-slate-800 hover:border-emerald-500/40 rounded-xl p-5 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">
+                      {t.role}
+                    </span>
+                    <div className="font-bold text-white text-sm">{t.name}</div>
+                    <p className="text-slate-400 leading-relaxed">{t.desc}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      downloadCsv(t.filename, t.content);
+                      onStatus(`Downloaded "${t.name}" starter template.`);
+                    }}
+                    className="w-full py-2 rounded-lg bg-slate-950 hover:bg-emerald-400 border border-slate-700 hover:border-emerald-400 text-slate-200 hover:text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" /> 1-Click Download CSV
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SEND AGREEMENT TO PARTNER FOR IN-PLATFORM E-SIGN MODAL */}
+      {sendTemplateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-mono uppercase text-emerald-400">In-Platform Partner E-Sign</div>
+                <h3 className="text-lg font-bold text-white">{sendTemplateModal.name}</h3>
+                <div className="text-slate-400 text-[11px]">
+                  Project: <span className="text-slate-200 font-semibold">{activeProjectName}</span> · Zero download/re-upload needed
+                </div>
+              </div>
+              <button onClick={() => { setSendTemplateModal(null); setSentEnvelope(null); }} className="text-slate-400 hover:text-white cursor-pointer text-sm">✕</button>
+            </div>
+
+            {sentEnvelope ? (
+              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 space-y-3">
+                <div className="font-bold text-emerald-300 flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="w-4 h-4" /> Envelope Ready for Partner Execution
+                </div>
+                <p className="text-slate-300 text-xs">
+                  Share this direct signing link with <strong>{sentEnvelope.signer_name}</strong> ({sentEnvelope.signer_email}). They sign directly inside DealCycle — no account needed — and both parties get the SHA-256 sealed PDF.
+                </p>
+                <div className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-[11px] text-emerald-300 break-all">
+                  {buildPartnerSignUrl(sentEnvelope.id)}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(buildPartnerSignUrl(sentEnvelope.id)).catch(() => {});
+                      onStatus('Partner signing link copied to clipboard.');
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy Signing Link
+                  </button>
+                  <a
+                    href={buildPartnerMailto(sentEnvelope)}
+                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold flex items-center gap-1.5"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-sky-400" /> Email Partner
+                  </a>
+                  <button
+                    onClick={() => {
+                      const env = sentEnvelope;
+                      setSendTemplateModal(null);
+                      setSentEnvelope(null);
+                      setSubTab('esign');
+                      setSigningDoc(env);
+                      setTypedSignature(env.signer_name || '');
+                      setSigMode('TYPED');
+                      setHasDrawn(false);
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <PenTool className="w-3.5 h-3.5 text-emerald-400" /> Sign In-App Now
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleCreatePartnerEnvelope} className="space-y-3">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input
+                    required
+                    value={partnerName}
+                    onChange={(e) => setPartnerName(e.target.value)}
+                    placeholder="Partner / Principal Full Name"
+                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                  />
+                  <input
+                    required
+                    type="email"
+                    value={partnerEmail}
+                    onChange={(e) => setPartnerEmail(e.target.value)}
+                    placeholder="Partner Email Address"
+                    className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                  />
+                </div>
+                <select
+                  value={partnerRole}
+                  onChange={(e) => setPartnerRole(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                >
+                  <option>Architect / Engineer</option>
+                  <option>Civil Engineer</option>
+                  <option>General Contractor</option>
+                  <option>Subcontractor</option>
+                  <option>Co-Developer / JV Partner</option>
+                  <option>Consultant / Attorney</option>
+                </select>
+                <textarea
+                  required
+                  rows={7}
+                  value={sendBody}
+                  onChange={(e) => setSendBody(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 text-[11px] leading-relaxed"
+                />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setSendTemplateModal(null)} className="px-3 py-2 text-slate-400 cursor-pointer">Cancel</button>
+                  <button
+                    type="submit"
+                    disabled={sendingEnvelope}
+                    className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" /> {sendingEnvelope ? 'Creating Link…' : 'Create Partner E-Sign Link'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

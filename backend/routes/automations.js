@@ -345,4 +345,65 @@ router.post('/signatures/:id/sign', async (req, res, next) => {
   }
 });
 
+// ── Custom Organization Agreement & Onboarding Templates ───────
+router.get('/custom-templates', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, organization_id, name, role, category, description, filename, content, created_by, created_at
+       FROM organization_templates
+       WHERE organization_id = $1
+       ORDER BY created_at DESC`,
+      [req.organizationId]
+    );
+    res.json({ templates: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/custom-templates', async (req, res, next) => {
+  try {
+    const { name, role, category, description, filename, content } = req.body || {};
+    if (!name || !String(name).trim() || !content || !String(content).trim()) {
+      return res.status(400).json({ error: 'Template name and document content are required.' });
+    }
+    const id = `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const safeName = String(name).trim();
+    const safeFile = String(filename || `${safeName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.txt`).trim();
+    const { rows } = await query(
+      `INSERT INTO organization_templates (
+         id, organization_id, name, role, category, description, filename, content, created_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING *`,
+      [
+        id,
+        req.organizationId,
+        safeName,
+        String(role || 'All Partners').trim(),
+        String(category || 'LEGAL_AGREEMENT').trim().toUpperCase(),
+        description ? String(description).trim() : null,
+        safeFile,
+        String(content).trim(),
+        req.user?.email || 'workspace-user',
+      ]
+    );
+    res.status(201).json({ template: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/custom-templates/:id', async (req, res, next) => {
+  try {
+    const { rowCount } = await query(
+      'DELETE FROM organization_templates WHERE id = $1 AND organization_id = $2',
+      [req.params.id, req.organizationId]
+    );
+    if (rowCount === 0) return res.status(404).json({ error: 'Template not found.' });
+    res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

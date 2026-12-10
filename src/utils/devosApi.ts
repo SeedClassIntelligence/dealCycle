@@ -544,6 +544,34 @@ export const devosApi = {
       method: 'POST',
       body: JSON.stringify({ passcode }),
     }),
+  getPublicSignatureEnvelope: (signatureId: string) =>
+    apiFetch<{ signature: any }>(`/api/public/sign/${signatureId}`),
+  signPublicEnvelope: (
+    signatureId: string,
+    body: { signatureMode: 'TYPED' | 'DRAWN'; signatureData: string; signerName?: string }
+  ) =>
+    apiFetch<{ signature: any }>(`/api/public/sign/${signatureId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listCustomTemplates: () =>
+    apiFetch<{ templates: any[] }>('/api/automations/custom-templates'),
+  createCustomTemplate: (body: {
+    name: string;
+    role: string;
+    category?: string;
+    description?: string;
+    filename?: string;
+    content: string;
+  }) =>
+    apiFetch<{ template: any }>('/api/automations/custom-templates', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteCustomTemplate: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/automations/custom-templates/${id}`, {
+      method: 'DELETE',
+    }),
   submitPublicRequest: (body: {
     requestType?: 'DEMO_ACCESS' | 'PROPERTY_INTAKE' | 'WORKFORCE_CONSULTING' | 'ENTERPRISE_QUOTE' | 'TEAM_FEEDBACK' | 'BUG_REPORT';
     organizationName: string;
