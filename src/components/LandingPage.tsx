@@ -38,17 +38,20 @@ const COMPETITOR_ROWS: {
   procore: ComparisonCell;
 }[] = [
   { capability: '12-Stage Pre-Development Pipeline & Public Intake', dealcycle: 'full', rabbet: 'none', northspyre: 'partial', dealpath: 'full', procore: 'none' },
-  { capability: 'Deterministic 4%/9% LIHTC Pencil Test & 25% Bond Rule', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Live HUD QCT/DDA, FEMA Flood & Opportunity Zone Map', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'partial', procore: 'none' },
-  { capability: 'Contract-Gated SOW Task Board (Auto-Unblock on Execute)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
-  { capability: 'Municipal Permit Tracker & City Plan-Check Corrections', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
-  { capability: '30-Party Pre-Dev Obligations & Portal E-Signatures', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Live Anticipated Cost Report (ACR) & Change Orders', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
+  { capability: '4%/9% LIHTC Pencil Test, 9%+4% Twin, 25% Bond & HTC §50(c)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: '15–30 Yr Cash Flow, Income Avg (≤60%), PBVs & Delay Carry Sim', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Excel (.xlsx) Pro Forma Round-Trip & Side-by-Side Version Diff', dealcycle: 'full', rabbet: 'none', northspyre: 'partial', dealpath: 'partial', procore: 'none' },
+  { capability: 'Live US Census ACS, HUD QCT/DDA, FEMA Flood & Lease-Up Model', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'partial', procore: 'none' },
+  { capability: 'Upload-Any-State QAP PDF Reviewer & Multi-Funding Conflict Engine', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Partner Onboarding Pack (NDA, Architect/Civil MOU & CAD-IP SLA)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Direct In-Platform Partner E-Sign (?sign= Link, SHA-256 Sealed)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Contract-Gated SOW Board & Municipal Permit 10-Day Notice to Cure', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Live ACR Budget, Duplicate-Invoice Guard & QuickBooks/Yardi Export', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
   { capability: 'Lender Draw Packaging & Hard Lien Waiver Compliance Gates', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'partial' },
   { capability: 'Side-by-Side Document Reviewer & 9-Bucket Revision Vault', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'partial', procore: 'full' },
-  { capability: 'Built-In Managed AI Agent (Cycle — Zero Customer API Keys)', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'partial', procore: 'partial' },
+  { capability: 'Built-In Cycle AI (4-Lane ZDR + Vision) & Per-Tab Audio Guide', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'partial', procore: 'partial' },
   { capability: 'Optional Workforce, CDC & CHW Impact Module (3-Record Privacy)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Two-Tier Multi-Tenant Admin (Team Admin + Master God View)', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'full', procore: 'full' },
+  { capability: 'Two-Tier Multi-Tenant Admin + Custom Org Templates & Webhooks', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'full', procore: 'full' },
 ];
 
 function renderCell(val: ComparisonCell, isDealCycle = false) {
@@ -187,12 +190,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <Scale className="w-3.5 h-3.5" /> Market Comparison · Honest Lifecycle Audit
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight max-w-3xl">
-              Why DealCycle Replaces Four Disconnected Point Tools
+              Why DealCycle Replaces Five Disconnected Point Tools
             </h1>
             <p className="text-sm text-slate-300 max-w-3xl leading-relaxed">
               Most real estate software only solves <span className="text-white font-semibold">one slice</span> of the development lifecycle.
-              Teams end up stitching together Dealpath for sourcing, Excel for LIHTC underwriting, Procore for field tasks, and Rabbet or Northspyre for draws — losing data at every handoff.
-              <span className="text-emerald-300 font-semibold"> DealCycle runs the entire cycle in one multi-tenant PostgreSQL 18 operating system.</span>
+              Teams end up stitching together Dealpath for sourcing, Excel for LIHTC underwriting, DocuSign for partner NDAs/SLAs, Procore for field tasks, and Rabbet or Northspyre for draws — losing accountability and data at every handoff.
+              <span className="text-emerald-300 font-semibold"> DealCycle runs the entire cycle in one multi-tenant PostgreSQL 18 operating system — with built-in SHA-256 partner e-signatures, QAP/Census intelligence, and Cycle AI included.</span>
             </p>
           </div>
 
@@ -257,23 +260,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {[
               {
                 name: 'vs. Rabbet',
-                stops: 'Strong on construction draws & lender compliance, but has zero pre-dev pipeline, zero LIHTC underwriting, zero SOW task gating, and zero permit correction workflows.',
-                win: 'DealCycle connects pre-dev underwriting, contracts, permits, AND lender draws in one funnel.',
+                stops: 'Strong on construction draws & lender compliance, but has zero pre-dev pipeline, zero LIHTC/QAP underwriting, zero partner NDA/SLA onboarding, and zero permit correction workflows.',
+                win: 'DealCycle connects pre-dev underwriting, partner accountability SLAs, permits, AND lender draws in one funnel.',
               },
               {
                 name: 'vs. Northspyre',
-                stops: 'Strong owner-side ACR and budget forecasting, but lacks deterministic LIHTC 4%/9% underwriting, HUD QCT/DDA mapping, and municipal permit plan-check tracking.',
-                win: 'DealCycle gives developers ACR forecasting PLUS full pre-dev & entitlement intelligence.',
+                stops: 'Strong owner-side ACR and budget forecasting, but lacks deterministic 4%/9% LIHTC & HTC underwriting, Upload-Any-State QAP analysis, direct ?sign= e-signatures, and municipal permit cure clocks.',
+                win: 'DealCycle gives developers ACR forecasting PLUS full LIHTC underwriting, QAP intelligence & partner accountability.',
               },
               {
                 name: 'vs. Dealpath',
-                stops: 'Built for institutional acquisitions and deal pipelines, then stops cold at closing — forcing teams onto another platform for construction.',
-                win: 'DealCycle graduates a deal from Stage 12 straight into Active Execution in 1 click.',
+                stops: 'Built for institutional acquisitions and deal pipelines, then stops cold at closing — forcing teams onto separate tools for e-signatures, permits, and construction.',
+                win: 'DealCycle graduates a deal from Stage 12 straight into Active Execution, Partner SLAs & Draws in 1 click.',
               },
               {
                 name: 'vs. Procore',
-                stops: 'Built for general contractors in the field, not for developers managing LIHTC capital stacks, tax-exempt bond tests, syndicators, or CDC workforce impact.',
-                win: 'DealCycle is built developer-first — while still giving GCs a clean helper & hours log.',
+                stops: 'Built for general contractors in the field, not for developers managing LIHTC capital stacks, tax-exempt bond tests, syndicators, partner onboarding SLAs, or CDC workforce impact.',
+                win: 'DealCycle is built developer-first — holding architects, engineers & subs accountable from Day 1.',
               },
             ].map((c) => (
               <div key={c.name} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2.5">
@@ -327,9 +330,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h1>
               <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-3xl">
                 DealCycle unifies <span className="text-white font-medium">12-stage deal sourcing</span>,{' '}
-                <span className="text-white font-medium">deterministic 4%/9% LIHTC underwriting</span>,{' '}
-                <span className="text-white font-medium">live HUD QCT/DDA &amp; FEMA GIS mapping</span>,{' '}
-                <span className="text-white font-medium">contract-gated SOW &amp; permit execution</span>,{' '}
+                <span className="text-white font-medium">4%/9% LIHTC, Twin &amp; HTC underwriting with Excel round-trip</span>,{' '}
+                <span className="text-white font-medium">live Census ACS, HUD QCT/DDA &amp; State QAP analysis</span>,{' '}
+                <span className="text-white font-medium">partner onboarding NDAs/SLAs with direct in-platform e-sign &amp; 10-day permit cure notices</span>,{' '}
                 <span className="text-white font-medium">bank-grade ACR &amp; lender draws</span>, and an optional{' '}
                 <span className="text-emerald-300 font-medium">Workforce &amp; CDC Impact Program</span> — for projects of any scale (10 to 5,000+ units).
               </p>
@@ -362,9 +365,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
               {[
                 ['6-Step + 4-Step', 'Developer & Lender Funnels'],
-                ['Zero Unit Cap', '10 to 5,000+ Units Agnostic'],
-                ['Cycle Built-In AI', 'Zero Customer API Keys Needed'],
-                ['248/248 Gates', 'PostgreSQL 18 + RBAC Verified'],
+                ['Direct E-Sign', 'Partner NDAs, SLAs & 10-Day Cure'],
+                ['Cycle AI + Audio', '4-Lane ZDR AI & Per-Tab Voice Guide'],
+                ['Zero Unit Cap', '10 to 5,000+ Units · PostgreSQL 18'],
               ].map(([val, lbl]) => (
                 <div key={lbl} className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
                   <div className="text-lg font-bold font-mono text-emerald-400">{val}</div>
@@ -404,7 +407,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                   <ol className="space-y-2.5 text-slate-300">
                     <li><span className="font-mono text-emerald-400 mr-2">01.</span> <strong className="text-white">Plan, Market &amp; LIHTC Underwriting</strong> — 12-stage Deal Pipeline, 15–30 Yr Cash Flow / HTC, 9%+4% Twin, Excel `.xlsx` Round-Trip, live HUD/FEMA/Census ACS &amp; State QAP Analyzer.</li>
-                    <li><span className="font-mono text-emerald-400 mr-2">02.</span> <strong className="text-white">Design, Permits &amp; Contracts</strong> — Contract-gated SOW Kanban, City Plan-Check Corrections &amp; 30-Party Legal.</li>
+                    <li><span className="font-mono text-emerald-400 mr-2">02.</span> <strong className="text-white">Partner Accountability, Permits &amp; Contracts</strong> — Upfront NDAs, Architect/Civil Performance SLAs (CAD/Revit IP protection), Direct `?sign=` E-Sign, Contract-Gated SOW Kanban &amp; Permit 10-Day Cure Notices.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">03.</span> <strong className="text-white">Budget &amp; Forecast</strong> — Balanced Capital Stack, Live ACR Budget Lines &amp; Change Orders.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">04.</span> <strong className="text-white">Central Inbox, Vendors &amp; Documents</strong> — 9-category Vault, Side-by-Side Document Reviewer &amp; Task-Linked Messages.</li>
                     <li><span className="font-mono text-emerald-400 mr-2">05.</span> <strong className="text-white">Package &amp; Submit Draws</strong> — Lender-ready draw builder with hard Lien Waiver &amp; budget compliance gates.</li>
@@ -445,8 +448,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {[
                 {
                   icon: Sparkles,
-                  title: 'Cycle AI (OpenRouter ZDR) & Cycle Vision',
-                  desc: 'Built-in 4-lane Zero-Data-Retention AI router (Fast, Balanced, Coding, Reasoning) reading live PostgreSQL projects, plus Schematic-to-Rendering conversion from 2D site plans.',
+                  title: 'Cycle AI (4-Lane ZDR), Vision & Audio Guide',
+                  desc: 'Built-in Zero-Data-Retention AI router (Fast, Balanced, Coding, Reasoning + Ollama local support), Schematic-to-Rendering conversion from 2D site plans, and per-page/per-tab Audio Walkthrough Guides.',
                 },
                 {
                   icon: Calculator,
@@ -466,7 +469,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {
                   icon: ShieldCheck,
                   title: 'Upload-Any-State QAP & Conflict Detector',
-                  desc: 'Upload any state QAP to extract credit caps, cost caps, bond limits, and scoring criteria into PostgreSQL — paired with an automated multi-funding conflict engine (Davis-Bacon, §50(c), bond caps, SLR).',
+                  desc: 'Upload any state QAP into a split-screen PDF viewer + editable extraction panel to store credit caps, cost caps, bond limits & scoring rules — paired with an automated multi-funding conflict engine.',
                 },
                 {
                   icon: FileSearch,
@@ -475,13 +478,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 },
                 {
                   icon: Landmark,
-                  title: 'Contract-Gated SOW & Municipal Permits',
-                  desc: 'No task proceeds without contract coverage. Executing a missing contract automatically unblocks linked SOW tasks, while city plan-check correction items track cleanly to approval.',
+                  title: 'Partner SLAs, Permit Tracker & 10-Day Cure Clock',
+                  desc: 'Stop architects and civil engineers from stalling deals. Send Mutual NDAs, CAD/Revit IP-protected MOUs, and Onboarding Packets for direct ?sign= e-sign — and issue 1-click 10-Day Cure Notices straight from stalled permits.',
                 },
                 {
                   icon: DollarSign,
-                  title: 'Live ACR, Draws, Invoices & Native E-Sign',
-                  desc: 'Exact-decimal construction finance with hard 422 Lien Waiver gates, duplicate-invoice blocking, QuickBooks/Yardi CSV export, live HMAC webhooks, and built-in SHA-256 ESIGN/UETA e-signatures.',
+                  title: 'Live ACR, Draws, Invoices & Custom Templates',
+                  desc: 'Exact-decimal construction finance with hard 422 Lien Waiver gates, duplicate-invoice blocking, QuickBooks/Yardi CSV export, live HMAC webhooks, custom org template library, and native SHA-256 ESIGN/UETA execution.',
                 },
                 {
                   icon: HardHat,
@@ -594,9 +597,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     desc: 'For developers and acquisitions teams sourcing land, running deterministic LIHTC underwriting, and clearing feasibility before committing hard capital.',
                     bullets: [
                       '12-Stage Deal Pipeline & Public Intake Form',
-                      '4%/9% LIHTC Pencil Test & 25% Bond Rule',
-                      'Live HUD QCT/DDA, FEMA Flood & OZ GIS Map',
-                      'Built-In Cycle AI & Excel (.csv) Pro Forma Export',
+                      '4%/9% LIHTC Pencil Test, 9%+4% Twin, 15–30 Yr Cash Flow & HTC',
+                      'Live Census ACS, HUD QCT/DDA, FEMA Flood & Upload-Any-State QAP',
+                      'Built-In Cycle AI + Audio Guide & Excel (.xlsx) Round-Trip / Version Diff',
                     ],
                     highlight: false,
                   },
@@ -607,9 +610,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     desc: 'One shared room for the entire development team — invite your Architects, Engineers, GC, Lender, Syndicator & CPA at zero extra seat cost.',
                     bullets: [
                       'Everything in Pre-Development Studio',
-                      'Contract-Gated SOW Tasks, Permits & 30-Party Legal',
-                      'Live ACR, Change Orders & Side-by-Side Doc Reviewer',
-                      'Includes Lender, Syndicator & CPA Review Desk (Waterfalls, Loan-in-Balance & Draws)',
+                      'Partner Onboarding NDAs/SLAs, Custom Templates & Direct ?sign= E-Sign',
+                      'Contract-Gated SOW Tasks, Permits (10-Day Notice to Cure) & 30-Party Legal',
+                      'Live ACR, Duplicate-Invoice Guard, Draws & Lender / Syndicator Desk',
                     ],
                     highlight: true,
                   },
