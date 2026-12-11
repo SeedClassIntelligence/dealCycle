@@ -76,7 +76,7 @@ class WorkspaceErrorBoundary extends React.Component<
 
 // Temporary open walkthrough mode — set to false to re-enable the strict AuthGate
 export const OPEN_ACCESS_MODE = true;
-// Private Partner Passcode Gate — requires passcode from Darnell (dealcycle702@gmail.com) before viewing site
+// Private Partner Passcode Gate — requires passcode from Darnell (development@dealcycle.co) before viewing site
 export const REQUIRE_ACCESS_PASSCODE = true;
 
 const OPEN_PREVIEW_USER: DevosUser = {
@@ -767,7 +767,7 @@ export default function App() {
         onCreateDeal={handleCreateNewDeal}
       />
 
-      {/* Team Suggestions & Bug Fix Box (PostgreSQL + Direct Email to dealcycle702@gmail.com) */}
+      {/* Team Suggestions & Bug Fix Box (PostgreSQL + Direct Email to development@dealcycle.co) */}
       <FeedbackWidget activeView={activeView} user={effectiveUser} />
 
       {/* Cycle — Built-in Managed DealCycle AI Agent (Works seamlessly in any account) */}

@@ -15,9 +15,27 @@ const { query } = require('../db/pool');
 const router = express.Router();
 
 const SITE_ORIGIN = (process.env.PUBLIC_SITE_URL || 'https://dealcycle.co').replace(/\/$/, '');
-const OWNER_EMAIL = (process.env.FEEDBACK_TO_EMAIL || 'dealcycle702@gmail.com').trim();
+const OWNER_EMAIL = (process.env.FEEDBACK_TO_EMAIL || 'development@dealcycle.co').trim();
 const CHECKLIST_URL = `${SITE_ORIGIN}/DealCycle_Tech_Stack_Audit_Checklist.pdf`;
 const HIGHLIGHT_URL = `${SITE_ORIGIN}/?webinar=highlight`;
+
+const AUDIT_PILLAR_MAP = {
+  lead_to_closing_rekey: 'predev',
+  slow_lihtc_screening: 'predev',
+  excel_version_drift: 'predev',
+  manual_qap_review: 'predev',
+  funding_conflict_blindspot: 'predev',
+  disconnected_acr: 'draws',
+  duplicate_invoice_risk: 'draws',
+  manual_lien_waivers: 'draws',
+  accounting_rekeying: 'draws',
+  email_zip_lender_rooms: 'draws',
+  missing_cad_ip_mou: 'accountability',
+  slow_esign_reuploads: 'accountability',
+  ungated_sow_tasks: 'accountability',
+  no_permit_cure_clock: 'accountability',
+  buried_email_threads: 'accountability',
+};
 
 function nextJitSessionDate(offsetMinutes = 0) {
   const now = new Date();
@@ -91,9 +109,9 @@ async function queuePreWebinarTouchpoints(reg) {
       '',
       `Your seat is confirmed for "The Connected Development Pipeline: How Top Developers Eliminate Spreadsheet Blind Spots from Land Feasibility to Stabilization."`,
       '',
-      `• Your Private Briefing Room: ${roomUrl}`,
+      `• Your Private Briefing Room (includes quick 45-sec interactive pre-audit that auto-unlocks entry): ${roomUrl}`,
       `• Add to Outlook / Google Calendar (.ics): ${icsUrl}`,
-      `• Download Your 1-Page Prep Sheet — Development Tech Stack Audit Checklist (PDF): ${CHECKLIST_URL}`,
+      `• Printable 1-Page Development Tech Stack Audit Checklist (PDF): ${CHECKLIST_URL}`,
       '',
       `Inside the live workflow demo, we walk directly through DealCycle's live UI (no fluff):`,
       `1. Screening a site & moving live Census/HUD/QAP assumptions into 4%/9% LIHTC underwriting`,
@@ -342,14 +360,74 @@ function adminOrOrgAdmin(req, res, next) {
 
 router.get('/dashboard', adminOrOrgAdmin, async (req, res, next) => {
   try {
-    const [regRes, qRes, emailRes] = await Promise.all([
+    const [regRes, qRes, emailRes, auditRes] = await Promise.all([
       query('SELECT * FROM webinar_registrants ORDER BY registered_at DESC LIMIT 100'),
       query('SELECT * FROM webinar_questions ORDER BY created_at DESC LIMIT 100'),
       query('SELECT * FROM webinar_email_queue ORDER BY created_at DESC LIMIT 150'),
+      query('SELECT * FROM webinar_pre_audits ORDER BY completed_at DESC LIMIT 200'),
     ]);
     const registrants = regRes.rows;
+    const audits = auditRes.rows;
+    const nAudits = audits.length;
+
+    const gapCounts = {};
+    const bottleneckCounts = {};
+    const toolCounts = {};
+    const riskTierCounts = { INSTITUTIONAL_GRADE: 0, FRANKENSTEIN_CREEP: 0, HIGH_EXPOSURE: 0 };
+    let totalGaps = 0;
+    let sumPredev = 0;
+    let sumDraws = 0;
+    let sumAcct = 0;
+
+    for (const a of audits) {
+      totalGaps += Number(a.gap_count || 0);
+      sumPredev += Number(a.pillar_predev_count || 0);
+      sumDraws += Number(a.pillar_draws_count || 0);
+      sumAcct += Number(a.pillar_accountability_count || 0);
+      if (a.risk_tier && Object.prototype.hasOwnProperty.call(riskTierCounts, a.risk_tier)) {
+        riskTierCounts[a.risk_tier] += 1;
+      }
+      if (a.primary_bottleneck) {
+        bottleneckCounts[a.primary_bottleneck] = (bottleneckCounts[a.primary_bottleneck] || 0) + 1;
+      }
+      const gaps = Array.isArray(a.checked_gaps) ? a.checked_gaps : [];
+      for (const g of gaps) {
+        gapCounts[g] = (gapCounts[g] || 0) + 1;
+      }
+      const tools = Array.isArray(a.current_tools) ? a.current_tools : [];
+      for (const t of tools) {
+        toolCounts[t] = (toolCounts[t] || 0) + 1;
+      }
+    }
+
+    const rankEntries = (obj) =>
+      Object.entries(obj)
+        .map(([key, count]) => ({
+          key,
+          count,
+          pct: nAudits > 0 ? Math.round((count / nAudits) * 100) : 0,
+        }))
+        .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+
+    const avgGapCount = nAudits > 0 ? Number((totalGaps / nAudits).toFixed(1)) : 0;
+    const painAnalytics = {
+      totalRespondents: nAudits,
+      avgGapCount,
+      pillarAverages: {
+        predev: nAudits > 0 ? Number((sumPredev / nAudits).toFixed(1)) : 0,
+        draws: nAudits > 0 ? Number((sumDraws / nAudits).toFixed(1)) : 0,
+        accountability: nAudits > 0 ? Number((sumAcct / nAudits).toFixed(1)) : 0,
+      },
+      riskTierCounts,
+      bottlenecks: rankEntries(bottleneckCounts),
+      topGaps: rankEntries(gapCounts),
+      tools: rankEntries(toolCounts),
+    };
+
     const summary = {
       totalRegistered: registrants.length,
+      auditsCompleted: nAudits,
+      avgGapCount,
       watched75Plus: registrants.filter((r) => r.segment === 'WATCHED_75_PLUS').length,
       leftEarly: registrants.filter((r) => r.segment === 'LEFT_EARLY').length,
       noShow: registrants.filter((r) => r.segment === 'NO_SHOW').length,
@@ -358,7 +436,7 @@ router.get('/dashboard', adminOrOrgAdmin, async (req, res, next) => {
       sentEmails: emailRes.rows.filter((e) => e.status === 'SENT').length,
       resendConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
     };
-    res.json({ summary, registrants, questions: qRes.rows, emails: emailRes.rows });
+    res.json({ summary, registrants, audits, painAnalytics, questions: qRes.rows, emails: emailRes.rows });
   } catch (err) {
     next(err);
   }
@@ -406,6 +484,7 @@ Object.assign(router, {
   SITE_ORIGIN,
   OWNER_EMAIL,
   CHECKLIST_URL,
+  AUDIT_PILLAR_MAP,
   nextJitSessionDate,
   formatIcsUtc,
   sendResendEmail,

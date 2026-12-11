@@ -8,7 +8,7 @@ interface Props {
   user: DevosUser | null;
 }
 
-const OWNER_EMAIL = 'dealcycle702@gmail.com';
+const OWNER_EMAIL = 'development@dealcycle.co';
 
 export const FeedbackWidget: React.FC<Props> = ({ activeView, user }) => {
   const [open, setOpen] = useState(false);

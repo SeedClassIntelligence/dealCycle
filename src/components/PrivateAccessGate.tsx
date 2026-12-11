@@ -50,11 +50,11 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
         onUnlocked();
         return;
       }
-      setError('Invalid passcode. Contact Darnell at dealcycle702@gmail.com to request access.');
+      setError('Invalid passcode. Contact Darnell at development@dealcycle.co to request access.');
     } catch (err: any) {
       // If backend explicitly rejected (401/400), respect it; if network/offline (static preview), verify SHA-256 locally
       if (err?.status === 401 || err?.status === 400) {
-        setError(err.message || 'Invalid passcode. Contact Darnell at dealcycle702@gmail.com to request access.');
+        setError(err.message || 'Invalid passcode. Contact Darnell at development@dealcycle.co to request access.');
       } else {
         try {
           const hex = await sha256Hex(cleaned.replace(/[\s-]+/g, ''));
@@ -63,9 +63,9 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
             onUnlocked();
             return;
           }
-          setError('Invalid passcode. Contact Darnell at dealcycle702@gmail.com to request access.');
+          setError('Invalid passcode. Contact Darnell at development@dealcycle.co to request access.');
         } catch {
-          setError('Could not verify passcode. Please contact Darnell at dealcycle702@gmail.com.');
+          setError('Could not verify passcode. Please contact Darnell at development@dealcycle.co.');
         }
       }
     } finally {
@@ -175,16 +175,16 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
               <p className="text-slate-300 leading-relaxed">
                 Contact <strong className="text-white">Darnell</strong> directly at{' '}
                 <a
-                  href="mailto:dealcycle702@gmail.com?subject=DealCycle%20Private%20Access%20Passcode%20Request"
+                  href="mailto:development@dealcycle.co?subject=DealCycle%20Private%20Access%20Passcode%20Request"
                   className="text-emerald-400 hover:text-emerald-300 font-mono underline"
                 >
-                  dealcycle702@gmail.com
+                  development@dealcycle.co
                 </a>{' '}
                 to request partner access.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <a
-                  href="mailto:dealcycle702@gmail.com?subject=DealCycle%20Private%20Access%20Passcode%20Request"
+                  href="mailto:development@dealcycle.co?subject=DealCycle%20Private%20Access%20Passcode%20Request"
                   className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold inline-flex items-center gap-1.5"
                 >
                   <Mail className="w-3.5 h-3.5 text-emerald-400" /> Email Darnell
@@ -207,7 +207,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
                 <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
-                    Request logged for <strong className="text-white">{reqEmail}</strong>. Darnell (<span className="font-mono">dealcycle702@gmail.com</span>) will follow up with your access passcode.
+                    Request logged for <strong className="text-white">{reqEmail}</strong>. Darnell (<span className="font-mono">development@dealcycle.co</span>) will follow up with your access passcode.
                   </div>
                 </div>
               ) : (

@@ -11,7 +11,7 @@ const ALLOWED_TYPES = ['DEMO_ACCESS', 'PROPERTY_INTAKE', 'WORKFORCE_CONSULTING',
 
 async function notifyOwnerByEmail(record) {
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  const toEmail = (process.env.FEEDBACK_TO_EMAIL || 'dealcycle702@gmail.com').trim();
+  const toEmail = (process.env.FEEDBACK_TO_EMAIL || 'development@dealcycle.co').trim();
   if (!resendKey || !toEmail) return false;
   try {
     const resp = await fetch('https://api.resend.com/emails', {
@@ -51,7 +51,7 @@ router.post('/verify-passcode', (req, res) => {
   const b = crypto.createHash('sha256').update(expected).digest();
   const valid = crypto.timingSafeEqual(a, b);
   if (!valid) {
-    return res.status(401).json({ valid: false, error: 'Invalid passcode. Contact Darnell at dealcycle702@gmail.com to request access.' });
+    return res.status(401).json({ valid: false, error: 'Invalid passcode. Contact Darnell at development@dealcycle.co to request access.' });
   }
   res.json({ valid: true, unlockedAt: new Date().toISOString() });
 });
@@ -111,7 +111,7 @@ router.post('/requests', async (req, res, next) => {
     res.status(201).json({
       request: rows[0],
       emailed,
-      ownerEmail: process.env.FEEDBACK_TO_EMAIL || 'dealcycle702@gmail.com',
+      ownerEmail: process.env.FEEDBACK_TO_EMAIL || 'development@dealcycle.co',
       message: `Request received (${rows[0].id}) and queued for review.`,
     });
   } catch (err) {

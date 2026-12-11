@@ -18,9 +18,22 @@ import {
   Copy,
   AlertTriangle,
   Film,
+  ClipboardCheck,
+  Check,
+  Target,
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
+import { BRAND } from '../config/brandConfig';
 import chaptersManifest from '../config/webinarChapters.json';
+import {
+  AUDIT_CHECK_ITEMS,
+  AUDIT_PILLARS,
+  CURRENT_TOOL_OPTIONS,
+  PIPELINE_SIZE_OPTIONS,
+  PRIMARY_BOTTLENECK_OPTIONS,
+  classifyAuditRiskTier,
+  recommendChapterForAudit,
+} from '../config/webinarAuditChecklist';
 
 export type WebinarMode = 'live' | 'replay' | 'highlight';
 
@@ -108,11 +121,34 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
     }
   });
   const [registrant, setRegistrant] = useState<any | null>(null);
-  const [inRoom, setInRoom] = useState<boolean>(
-    initialMode === 'highlight' || Boolean(initialToken)
-  );
+  const [completedAudit, setCompletedAudit] = useState<any | null>(null);
+  const [step, setStep] = useState<'register' | 'audit' | 'room'>(() => {
+    if (initialMode === 'highlight') return 'room';
+    if (initialToken) {
+      try {
+        if (localStorage.getItem(`dealcycle_webinar_audit_done_${initialToken}`) === '1') {
+          return 'room';
+        }
+      } catch {
+        // ignore
+      }
+      return 'audit';
+    }
+    return 'register';
+  });
+  const inRoom = step === 'room';
   const [replayExpired, setReplayExpired] = useState(false);
   const [replaySecsLeft, setReplaySecsLeft] = useState<number>(48 * 3600);
+
+  // Interactive Pre-Briefing Developer Tech Stack Audit (Step 2 — auto-unlocks room)
+  const [auditPipeline, setAuditPipeline] = useState<string>('3–5 active deals');
+  const [auditBottleneck, setAuditBottleneck] = useState<string>('');
+  const [auditTools, setAuditTools] = useState<string[]>(['Excel / Google Sheets', 'Outlook / Gmail']);
+  const [auditGaps, setAuditGaps] = useState<string[]>([]);
+  const [confirmZeroGaps, setConfirmZeroGaps] = useState<boolean>(false);
+  const [auditPainNote, setAuditPainNote] = useState<string>('');
+  const [auditSubmitting, setAuditSubmitting] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string>('');
 
   // Just-in-Time (15-min) countdown clock
   const [jitTarget, setJitTarget] = useState<Date>(() => getNextQuarterHour());
@@ -174,7 +210,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
     return () => window.clearInterval(id);
   }, [jitTarget, viewMode, replayExpired]);
 
-  // Hydrate existing token session from PostgreSQL
+  // Hydrate existing token session & pre-audit status from PostgreSQL
   useEffect(() => {
     if (!token) return;
     devosApi
@@ -185,9 +221,27 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
         setReplayExpired(Boolean(res.replayExpired));
         setReplaySecsLeft(Number(res.replaySecondsRemaining || 0));
         if (res.registrant?.sandbox_booked_at) setBookingSent(true);
+        if (res.auditCompleted || res.audit || res.registrant?.audit_completed_at) {
+          setCompletedAudit(
+            res.audit || {
+              gap_count: res.registrant?.audit_gap_count ?? 0,
+              risk_tier: res.registrant?.audit_risk_tier || 'FRANKENSTEIN_CREEP',
+              primary_bottleneck: res.registrant?.primary_bottleneck || '',
+              recommended_chapter_key: recommendChapterForAudit(res.registrant?.primary_bottleneck || '', []),
+            }
+          );
+          try {
+            localStorage.setItem(`dealcycle_webinar_audit_done_${token}`, '1');
+          } catch {
+            // ignore
+          }
+          if (initialToken) setStep('room');
+        } else if (initialToken && viewMode !== 'highlight') {
+          setStep('audit');
+        }
       })
       .catch(() => {});
-  }, [token]);
+  }, [token, initialToken, viewMode]);
 
   // Report watch progress heartbeat on unload (marks LEFT_EARLY if <75%)
   useEffect(() => {
@@ -269,12 +323,83 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
         // ignore
       }
       setViewMode('live');
-      setInRoom(true);
+      setStep('audit');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
-      setRegError(err?.message || 'Registration could not reach the server — entering briefing directly.');
-      setInRoom(true);
+      setRegError(err?.message || 'Registration could not reach the server — continuing to your quick pre-briefing audit.');
+      setViewMode('live');
+      setStep('audit');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const toggleAuditGap = (id: string) => {
+    setAuditGaps((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      if (next.length > 0) setConfirmZeroGaps(false);
+      return next;
+    });
+    if (auditError) setAuditError('');
+  };
+
+  const toggleAuditTool = (tool: string) => {
+    setAuditTools((prev) => (prev.includes(tool) ? prev.filter((x) => x !== tool) : [...prev, tool]));
+  };
+
+  const handleCompleteAudit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auditBottleneck) {
+      setAuditError('Please select your #1 bottleneck so we can tailor your briefing entry.');
+      return;
+    }
+    if (auditGaps.length === 0 && !confirmZeroGaps) {
+      setAuditError('Check at least one gap below, or confirm that all 15 safeguards are already automated.');
+      return;
+    }
+    setAuditSubmitting(true);
+    setAuditError('');
+    const recChapterKey = recommendChapterForAudit(auditBottleneck, auditGaps);
+    const localFallback = {
+      pipeline_size: auditPipeline,
+      primary_bottleneck: auditBottleneck,
+      current_tools: auditTools,
+      checked_gaps: auditGaps,
+      gap_count: auditGaps.length,
+      risk_tier: classifyAuditRiskTier(auditGaps.length).code,
+      biggest_pain_note: auditPainNote.trim() || null,
+      recommended_chapter_key: recChapterKey,
+    };
+    try {
+      const res = await devosApi.submitWebinarAudit({
+        token: token || undefined,
+        fullName: registrant?.full_name || regName.trim() || undefined,
+        organizationName: registrant?.organization_name || regOrg.trim() || undefined,
+        email: registrant?.email || regEmail.trim() || undefined,
+        pipelineSize: auditPipeline,
+        primaryBottleneck: auditBottleneck,
+        currentTools: auditTools,
+        checkedGaps: auditGaps,
+        biggestPainNote: auditPainNote.trim() || undefined,
+        recommendedChapterKey: recChapterKey,
+      });
+      setCompletedAudit(res?.audit || localFallback);
+      if (res?.registrant) setRegistrant(res.registrant);
+    } catch {
+      // Never lock out a verified prospect if the local API tunnel momentarily blips
+      setCompletedAudit(localFallback);
+    } finally {
+      if (token) {
+        try {
+          localStorage.setItem(`dealcycle_webinar_audit_done_${token}`, '1');
+        } catch {
+          // ignore
+        }
+      }
+      setAuditSubmitting(false);
+      setStep('room');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -316,6 +441,14 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
     }
     setBookingSent(true);
   };
+
+  const liveAuditTier = classifyAuditRiskTier(auditGaps.length);
+  const completedAuditTier = completedAudit ? classifyAuditRiskTier(Number(completedAudit.gap_count || 0)) : null;
+  const recommendedChapter = useMemo(() => {
+    const key = completedAudit?.recommended_chapter_key;
+    if (!key) return null;
+    return chapters.find((c) => c.key === key) || null;
+  }, [chapters, completedAudit]);
 
   const jitSecsLeft = Math.max(0, Math.floor((jitTarget.getTime() - nowMs) / 1000));
   const jitLabel = jitTarget.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -365,9 +498,9 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
         </div>
       </header>
 
-      {!inRoom ? (
+      {step === 'register' ? (
         /* ═══════════════════════════════════════════════════════════════ */
-        /* STEP 1: HIGH-CONVERTING REGISTRATION + 60s REAL-UI PREVIEW     */
+        /* STEP 1: HIGH-CONVERTING REGISTRATION + 71s REAL-UI PREVIEW     */
         /* ═══════════════════════════════════════════════════════════════ */
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 space-y-10">
           <div className="grid lg:grid-cols-12 gap-8 items-start">
@@ -396,7 +529,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   className="w-full aspect-video bg-slate-950"
                 />
                 <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                  <span className="font-semibold text-slate-200">60-Second Live UI Preview · Narrated Platform Walkthrough</span>
+                  <span className="font-semibold text-slate-200">71-Second Live UI Preview · Narrated Platform Walkthrough</span>
                   <span className="font-mono text-emerald-400">1080p HD · Real Screens, Zero Mockups</span>
                 </div>
               </div>
@@ -437,7 +570,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                 </span>
                 <h2 className="text-xl font-bold text-white">Reserve Your Executive Briefing Seat</h2>
                 <p className="text-xs text-slate-400">
-                  Includes instant room entry (or next 15-minute Just-in-Time session), an Outlook/Google <code className="text-slate-300">.ics</code> calendar invite, 48-hour timestamped replay, and our 1-page Development Tech Stack Audit Checklist PDF.
+                  Step 1: Reserve your seat. Step 2: Complete our quick 45-second Tech Stack Audit to <strong className="text-slate-200">automatically unlock</strong> your tailored briefing room, <code className="text-slate-300">.ics</code> calendar invite, 48-hour replay, and Audit PDF.
                 </p>
               </div>
 
@@ -526,7 +659,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   className="w-full py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" />
-                  {submitting ? 'Preparing Your Briefing Room…' : 'Enter Briefing & Get Audit PDF'}
+                  {submitting ? 'Reserving Your Seat…' : 'Continue to Quick Pre-Audit →'}
                 </button>
               </form>
 
@@ -538,7 +671,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   type="button"
                   onClick={() => {
                     setViewMode('highlight');
-                    setInRoom(true);
+                    setStep('room');
                   }}
                   className="text-emerald-400 hover:text-emerald-300 font-semibold underline cursor-pointer"
                 >
@@ -593,13 +726,265 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               onClick={() => {
                 setViewMode('live');
                 setReplayExpired(false);
-                setInRoom(false);
+                setStep('register');
               }}
               className="px-5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-semibold text-xs cursor-pointer"
             >
               Re-Register for Next Session
             </button>
           </div>
+        </main>
+      ) : step === 'audit' ? (
+        /* ═══════════════════════════════════════════════════════════════ */
+        /* STEP 2: AUTOMATED PRE-BRIEFING DEVELOPER TECH STACK AUDIT GATE */
+        /* Completing this form persists pain points & auto-enters room   */
+        /* ═══════════════════════════════════════════════════════════════ */
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+          {/* 3-Step Funnel Progress Strip */}
+          <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
+            <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span className="truncate">1. Seat Reserved</span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-bold flex items-center gap-2 shadow-lg shadow-emerald-950/50">
+              <ClipboardCheck className="w-4 h-4 shrink-0" />
+              <span className="truncate">2. 45-Sec Pre-Audit</span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-2">
+              <Play className="w-4 h-4 shrink-0" />
+              <span className="truncate">3. Auto-Enter Briefing</span>
+            </div>
+          </div>
+
+          {regError && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 text-xs text-amber-200">
+              {regError}
+            </div>
+          )}
+
+          {/* Header + Live Score Card */}
+          <div className="bg-slate-900 border border-emerald-500/35 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">
+                Automated Pre-Briefing Check{registrant?.organization_name ? ` · ${registrant.organization_name}` : ''}
+              </div>
+              <h1 className="text-2xl font-bold text-white tracking-tight">
+                Development Tech Stack Pre-Audit (Auto-Unlocks Your Room)
+              </h1>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Complete this quick checklist before joining the Executive Briefing. The instant you submit, your room opens automatically with your score saved and the live workflow demo that matches your #1 bottleneck highlighted.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-w-[215px] text-center space-y-1.5 shrink-0">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Live Exposure Score</div>
+              <div className="text-3xl font-extrabold font-mono text-white">
+                {auditGaps.length} <span className="text-base text-slate-500">/ 15</span>
+              </div>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold ${liveAuditTier.badgeClass}`}>
+                {liveAuditTier.label}
+              </span>
+            </div>
+          </div>
+
+          <form onSubmit={handleCompleteAudit} className="space-y-5">
+            {/* Part A: Snapshot Context */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5 text-xs">
+              <div className="space-y-2">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>A1. How many active deals are currently in your pipeline?</span>
+                  <span className="text-[10px] font-mono text-emerald-400">Required</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PIPELINE_SIZE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setAuditPipeline(opt)}
+                      className={`px-3 py-2 rounded-lg border font-semibold cursor-pointer transition-colors ${
+                        auditPipeline === opt
+                          ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                          : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>A2. What is your #1 operational bottleneck right now?</span>
+                  <span className="text-[10px] font-mono text-amber-300">Required — picks your demo focus</span>
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {PRIMARY_BOTTLENECK_OPTIONS.map((opt) => {
+                    const selected = auditBottleneck === opt.label;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => {
+                          setAuditBottleneck(opt.label);
+                          if (auditError) setAuditError('');
+                        }}
+                        className={`px-3 py-2.5 rounded-xl border text-left font-semibold cursor-pointer transition-colors flex items-center gap-2 ${
+                          selected
+                            ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            selected ? 'bg-emerald-400 border-emerald-400 text-slate-950' : 'border-slate-600'
+                          }`}
+                        >
+                          {selected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                        <span className="leading-snug">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>A3. Which tools are you currently stitching together?</span>
+                  <span className="text-[10px] font-mono text-slate-400">Select all that apply</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CURRENT_TOOL_OPTIONS.map((tool) => {
+                    const active = auditTools.includes(tool);
+                    return (
+                      <button
+                        key={tool}
+                        type="button"
+                        onClick={() => toggleAuditTool(tool)}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {tool}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Part B: 15 Blind-Spot Checks across the 3 PDF Pillars */}
+            <div className="space-y-4">
+              {AUDIT_PILLARS.map((pillar) => {
+                const items = AUDIT_CHECK_ITEMS.filter((i) => i.pillar === pillar.id);
+                const pillarHits = items.filter((i) => auditGaps.includes(i.id)).length;
+                return (
+                  <div key={pillar.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="px-5 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-white uppercase tracking-wide">
+                          {pillar.number}. {pillar.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{pillar.subtitle}</div>
+                      </div>
+                      <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 font-bold">
+                        {pillarHits} / 5 checked
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-800/80">
+                      {items.map((item) => {
+                        const checked = auditGaps.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => toggleAuditGap(item.id)}
+                            className={`w-full px-5 py-3 text-left flex items-start gap-3 text-xs cursor-pointer transition-colors ${
+                              checked ? 'bg-rose-500/10 hover:bg-rose-500/15' : 'hover:bg-slate-800/40'
+                            }`}
+                          >
+                            <span
+                              className={`w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                checked
+                                  ? 'bg-rose-500 border-rose-400 text-white'
+                                  : 'bg-slate-950 border-slate-600'
+                              }`}
+                            >
+                              {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </span>
+                            <div className="flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-white">{item.title}</span>
+                                <span className="text-[10px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/25 px-1.5 py-0.2 rounded">
+                                  Risk: {item.riskTag}
+                                </span>
+                              </div>
+                              <p className="text-slate-300 leading-relaxed">{item.prompt}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Part C: Optional Free-Text Pain Point + Auto-Unlock Submit */}
+            <div className="bg-slate-900 border border-emerald-500/35 rounded-2xl p-5 space-y-4 text-xs">
+              <div className="space-y-1.5">
+                <label className="font-bold text-white block">
+                  C. Optional — What single deal delay, cost surprise, or spreadsheet headache would you eliminate first?
+                </label>
+                <textarea
+                  rows={2}
+                  value={auditPainNote}
+                  onChange={(e) => setAuditPainNote(e.target.value)}
+                  placeholder="e.g. Architect held up city permit corrections for 4 months with no SLA; or Excel pro forma v7 didn't match our lender draw budget..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-100"
+                />
+              </div>
+
+              {auditGaps.length === 0 && (
+                <label className="flex items-center gap-2.5 text-slate-300 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmZeroGaps}
+                    onChange={(e) => {
+                      setConfirmZeroGaps(e.target.checked);
+                      if (auditError) setAuditError('');
+                    }}
+                    className="accent-emerald-400 w-4 h-4"
+                  />
+                  <span>None of the 15 blind spots above apply — our stack already automates all of them (continue with 0/15).</span>
+                </label>
+              )}
+
+              {auditError && (
+                <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5 text-rose-200 font-medium">
+                  {auditError}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div className="text-[11px] text-slate-400">
+                  <strong className="text-slate-200">{liveAuditTier.label}:</strong> {liveAuditTier.summary}
+                </div>
+                <button
+                  type="submit"
+                  disabled={auditSubmitting}
+                  className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <Play className="w-4 h-4" />
+                  {auditSubmitting ? 'Unlocking Briefing Room…' : 'Complete Audit & Enter Briefing →'}
+                </button>
+              </div>
+            </div>
+          </form>
         </main>
       ) : (
         /* ═══════════════════════════════════════════════════════════════ */
@@ -632,7 +1017,12 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setViewMode('live')}
+                  onClick={() => {
+                    setViewMode('live');
+                    if (!completedAudit) {
+                      setStep(token ? 'audit' : 'register');
+                    }
+                  }}
                   className="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Play className="w-3 h-3" /> Watch Full Briefing
@@ -662,6 +1052,33 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               )}
             </div>
           </div>
+
+          {/* Personalized Pre-Audit Summary & Recommended Chapter Jump */}
+          {completedAudit && completedAuditTier && viewMode !== 'highlight' && (
+            <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Target className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="font-bold text-white">Pre-Audit Saved:</span>
+                <span className={`px-2 py-0.5 rounded border font-mono text-[10px] font-bold ${completedAuditTier.badgeClass}`}>
+                  {completedAudit.gap_count ?? 0}/15 Gaps · {completedAuditTier.label}
+                </span>
+                {completedAudit.primary_bottleneck && (
+                  <span className="text-slate-300">
+                    #1 Focus: <strong className="text-emerald-200">{completedAudit.primary_bottleneck}</strong>
+                  </span>
+                )}
+              </div>
+              {recommendedChapter && (
+                <button
+                  type="button"
+                  onClick={() => handleSeekChapter(recommendedChapter.startSeconds)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3 h-3" /> Jump to {recommendedChapter.label} ({fmtMmSs(recommendedChapter.startSeconds)})
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Left 8 Cols: 1080p HD Narrated Video Player + Timestamped Chapters + Simulated-Live Q&A */}
@@ -826,7 +1243,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                       <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Custom Sandbox Requested!
                     </div>
                     <p className="text-[11px]">
-                      Your request is logged at priority status. Darnell (<span className="font-mono">dealcycle702@gmail.com</span>) will reach out with your 20-min live migration link.
+                      Your request is logged at priority status. Darnell (<span className="font-mono">{BRAND.supportEmail}</span>) will reach out with your 20-min live migration link.
                     </p>
                   </div>
                 ) : (

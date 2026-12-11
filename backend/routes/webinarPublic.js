@@ -10,6 +10,7 @@ const {
   SITE_ORIGIN,
   OWNER_EMAIL,
   CHECKLIST_URL,
+  AUDIT_PILLAR_MAP,
   nextJitSessionDate,
   formatIcsUtc,
   sendResendEmail,
@@ -82,14 +83,201 @@ router.get('/session/:token', async (req, res, next) => {
     const { rows } = await query('SELECT * FROM webinar_registrants WHERE id = $1', [req.params.token]);
     if (rows.length === 0) return res.status(404).json({ error: 'Webinar registration token not found.' });
     const reg = rows[0];
+    const auditRes = await query('SELECT * FROM webinar_pre_audits WHERE registrant_id = $1 LIMIT 1', [reg.id]);
+    const audit = auditRes.rows[0] || null;
     const now = Date.now();
     const replayExpiresMs = new Date(reg.replay_expires_at).getTime();
     res.json({
       registrant: reg,
+      audit,
+      auditCompleted: Boolean(reg.audit_completed_at || audit),
       replayExpired: now > replayExpiresMs,
       replaySecondsRemaining: Math.max(0, Math.floor((replayExpiresMs - now) / 1000)),
       checklistUrl: '/DealCycle_Tech_Stack_Audit_Checklist.pdf',
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/audit', async (req, res, next) => {
+  try {
+    const {
+      token,
+      fullName,
+      organizationName,
+      email,
+      pipelineSize,
+      primaryBottleneck,
+      currentTools,
+      checkedGaps,
+      biggestPainNote,
+      recommendedChapterKey,
+    } = req.body || {};
+
+    const cleanBottleneck = String(primaryBottleneck || '').trim().slice(0, 140);
+    if (!cleanBottleneck) {
+      return res.status(400).json({ error: 'Please select your primary bottleneck before entering the briefing.' });
+    }
+
+    let reg = null;
+    if (token) {
+      const existing = await query('SELECT * FROM webinar_registrants WHERE id = $1', [token]);
+      if (existing.rows.length > 0) reg = existing.rows[0];
+    }
+
+    const cleanName = String(fullName || reg?.full_name || 'Executive Guest').trim().slice(0, 140);
+    const cleanOrg = String(organizationName || reg?.organization_name || cleanName).trim().slice(0, 180);
+    const cleanEmail = String(email || reg?.email || 'guest@dealcycle.co').trim().toLowerCase().slice(0, 180);
+    const cleanPipeline = String(pipelineSize || '3–5 active deals').trim().slice(0, 60);
+    const cleanNote = biggestPainNote ? String(biggestPainNote).trim().slice(0, 1200) : null;
+
+    const validTools = Array.isArray(currentTools)
+      ? Array.from(new Set(currentTools.map((t) => String(t || '').trim().slice(0, 60)).filter(Boolean))).slice(0, 20)
+      : [];
+
+    const validGaps = Array.isArray(checkedGaps)
+      ? Array.from(new Set(checkedGaps.map((g) => String(g || '').trim()).filter((g) => Boolean(AUDIT_PILLAR_MAP[g]))))
+      : [];
+
+    let pillarPredev = 0;
+    let pillarDraws = 0;
+    let pillarAcct = 0;
+    for (const g of validGaps) {
+      const p = AUDIT_PILLAR_MAP[g];
+      if (p === 'predev') pillarPredev += 1;
+      else if (p === 'draws') pillarDraws += 1;
+      else if (p === 'accountability') pillarAcct += 1;
+    }
+
+    const gapCount = validGaps.length;
+    const riskTier =
+      gapCount <= 3 ? 'INSTITUTIONAL_GRADE' : gapCount <= 8 ? 'FRANKENSTEIN_CREEP' : 'HIGH_EXPOSURE';
+    const recChapter = ['demo1', 'demo2', 'demo3'].includes(String(recommendedChapterKey || ''))
+      ? String(recommendedChapterKey)
+      : pillarAcct >= pillarDraws && pillarAcct >= pillarPredev
+      ? 'demo3'
+      : pillarDraws >= pillarPredev
+      ? 'demo2'
+      : 'demo1';
+
+    const id = `wpa_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    let auditRow;
+    if (reg) {
+      const { rows } = await query(
+        `INSERT INTO webinar_pre_audits (
+           id, registrant_id, full_name, organization_name, email,
+           pipeline_size, primary_bottleneck, current_tools, checked_gaps,
+           gap_count, risk_tier, pillar_predev_count, pillar_draws_count,
+           pillar_accountability_count, biggest_pain_note, recommended_chapter_key
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12,$13,$14,$15,$16)
+         ON CONFLICT (registrant_id) DO UPDATE SET
+           pipeline_size = EXCLUDED.pipeline_size,
+           primary_bottleneck = EXCLUDED.primary_bottleneck,
+           current_tools = EXCLUDED.current_tools,
+           checked_gaps = EXCLUDED.checked_gaps,
+           gap_count = EXCLUDED.gap_count,
+           risk_tier = EXCLUDED.risk_tier,
+           pillar_predev_count = EXCLUDED.pillar_predev_count,
+           pillar_draws_count = EXCLUDED.pillar_draws_count,
+           pillar_accountability_count = EXCLUDED.pillar_accountability_count,
+           biggest_pain_note = EXCLUDED.biggest_pain_note,
+           recommended_chapter_key = EXCLUDED.recommended_chapter_key,
+           completed_at = NOW()
+         RETURNING *`,
+        [
+          id,
+          reg.id,
+          cleanName,
+          cleanOrg,
+          cleanEmail,
+          cleanPipeline,
+          cleanBottleneck,
+          JSON.stringify(validTools),
+          JSON.stringify(validGaps),
+          gapCount,
+          riskTier,
+          pillarPredev,
+          pillarDraws,
+          pillarAcct,
+          cleanNote,
+          recChapter,
+        ]
+      );
+      auditRow = rows[0];
+
+      const regUpd = await query(
+        `UPDATE webinar_registrants
+         SET audit_completed_at = NOW(),
+             audit_gap_count = $1,
+             audit_risk_tier = $2,
+             primary_bottleneck = $3
+         WHERE id = $4
+         RETURNING *`,
+        [gapCount, riskTier, cleanBottleneck, reg.id]
+      );
+      reg = regUpd.rows[0] || reg;
+
+      const summaryLine = `Pre-Audit: ${gapCount}/15 gaps (${riskTier}) · Pipeline: ${cleanPipeline} · #1 Bottleneck: ${cleanBottleneck}${validTools.length ? ` · Tools: ${validTools.join(', ')}` : ''}${cleanNote ? ` · Pain Note: "${cleanNote}"` : ''}`;
+      await query(
+        `UPDATE public_intake_requests
+         SET notes = CONCAT(COALESCE(notes, ''), E'\n', $1),
+             metadata_json = COALESCE(metadata_json, '{}'::jsonb) || $2::jsonb
+         WHERE notes LIKE $3`,
+        [
+          summaryLine,
+          JSON.stringify({ preAuditId: auditRow.id, gapCount, riskTier, primaryBottleneck: cleanBottleneck, pipelineSize: cleanPipeline, currentTools: validTools, checkedGaps: validGaps }),
+          `%(${reg.id})%`,
+        ]
+      ).catch(() => {});
+    } else {
+      const { rows } = await query(
+        `INSERT INTO webinar_pre_audits (
+           id, registrant_id, full_name, organization_name, email,
+           pipeline_size, primary_bottleneck, current_tools, checked_gaps,
+           gap_count, risk_tier, pillar_predev_count, pillar_draws_count,
+           pillar_accountability_count, biggest_pain_note, recommended_chapter_key
+         ) VALUES ($1,NULL,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)
+         RETURNING *`,
+        [
+          id,
+          cleanName,
+          cleanOrg,
+          cleanEmail,
+          cleanPipeline,
+          cleanBottleneck,
+          JSON.stringify(validTools),
+          JSON.stringify(validGaps),
+          gapCount,
+          riskTier,
+          pillarPredev,
+          pillarDraws,
+          pillarAcct,
+          cleanNote,
+          recChapter,
+        ]
+      );
+      auditRow = rows[0];
+    }
+
+    await sendResendEmail(
+      OWNER_EMAIL,
+      `[DealCycle Pre-Audit: ${gapCount}/15 ${riskTier}] ${cleanOrg} (${cleanName})`,
+      [
+        `Developer Tech Stack Pre-Briefing Audit Completed`,
+        `Firm: ${cleanOrg}`,
+        `Contact: ${cleanName} (${cleanEmail})`,
+        `Active Pipeline: ${cleanPipeline}`,
+        `Score: ${gapCount}/15 blind spots (${riskTier})`,
+        `Pillar Breakdown: Pre-Dev/LIHTC ${pillarPredev}/5 · Capital Stacks/Draws ${pillarDraws}/5 · Accountability/Permits ${pillarAcct}/5`,
+        `Primary Bottleneck: ${cleanBottleneck}`,
+        `Current Tools: ${validTools.length ? validTools.join(', ') : '(none selected)'}`,
+        `Flagged Gaps (${gapCount}): ${validGaps.length ? validGaps.join(', ') : 'None checked'}`,
+        `Pain Note: ${cleanNote || '(none provided)'}`,
+      ].join('\n')
+    );
+
+    res.status(201).json({ audit: auditRow, registrant: reg });
   } catch (err) {
     next(err);
   }
@@ -222,7 +410,7 @@ router.get('/ics/:token', async (req, res, next) => {
     const { rows } = await query('SELECT * FROM webinar_registrants WHERE id = $1', [req.params.token]);
     const reg = rows[0];
     const start = reg ? new Date(reg.session_starts_at) : nextJitSessionDate(0);
-    const end = new Date(start.getTime() + 20 * 60 * 1000);
+    const end = new Date(start.getTime() + 25 * 60 * 1000);
     const roomUrl = reg ? `${SITE_ORIGIN}/?webinar=live&token=${reg.id}` : `${SITE_ORIGIN}/?webinar=live`;
 
     const ics = [

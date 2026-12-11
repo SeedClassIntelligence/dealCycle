@@ -67,7 +67,7 @@ CHECKLIST_HTML = """<!doctype html>
     </div>
     <div class="meta">
       <div><strong>The Connected Development Pipeline</strong></div>
-      <div>dealcycle.co/?webinar=live · dealcycle702@gmail.com</div>
+      <div>dealcycle.co/?webinar=live · development@dealcycle.co</div>
     </div>
   </div>
 
@@ -372,7 +372,7 @@ SLIDES = {
         <div style="margin-top:18px;padding:28px 56px;background:#10b981;color:#020617;border-radius:16px;font-size:36px;font-weight:900;">
           Click “Book Free Deal Migration Sandbox” Beside This Video
         </div>
-        <div class="mono" style="font-size:28px;color:#34d399;margin-top:8px;">dealcycle.co/?webinar=live &nbsp;·&nbsp; dealcycle702@gmail.com</div>
+        <div class="mono" style="font-size:28px;color:#34d399;margin-top:8px;">dealcycle.co/?webinar=live &nbsp;·&nbsp; development@dealcycle.co</div>
       </div>
       <div class="foot"><span>Download the 1-Page Development Tech Stack Audit Checklist PDF below this player</span><span class="mono" style="color:#34d399">THANK YOU FOR WATCHING</span></div>
       <div class="accent-strip"></div>

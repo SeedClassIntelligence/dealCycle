@@ -645,10 +645,28 @@ export const devosApi = {
   getWebinarSession: (token: string) =>
     apiFetch<{
       registrant: any;
+      audit?: any;
+      auditCompleted?: boolean;
       replayExpired: boolean;
       replaySecondsRemaining: number;
       checklistUrl: string;
     }>(`/api/public/webinar/session/${token}`),
+  submitWebinarAudit: (body: {
+    token?: string;
+    fullName?: string;
+    organizationName?: string;
+    email?: string;
+    pipelineSize: string;
+    primaryBottleneck: string;
+    currentTools: string[];
+    checkedGaps: string[];
+    biggestPainNote?: string;
+    recommendedChapterKey?: string;
+  }) =>
+    apiFetch<{ audit: any; registrant: any }>('/api/public/webinar/audit', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   reportWebinarProgress: (body: {
     token: string;
     currentSeconds: number;
@@ -685,7 +703,7 @@ export const devosApi = {
       body: JSON.stringify(body),
     }),
   getWebinarDashboard: () =>
-    apiFetch<{ summary: any; registrants: any[]; questions: any[]; emails: any[] }>('/api/webinar/dashboard'),
+    apiFetch<{ summary: any; registrants: any[]; audits: any[]; painAnalytics: any; questions: any[]; emails: any[] }>('/api/webinar/dashboard'),
   evaluateWebinarSegments: () =>
     apiFetch<{ markedNoShow: number; queuedLeftEarly: number; dispatch: any }>('/api/webinar/evaluate-segments', {
       method: 'POST',
