@@ -529,8 +529,18 @@ export const devosApi = {
       tierLimits: Record<string, any>;
       dailyUsage: { total_turns: number; premium_turns: number; estimated_cost_usd: number };
     }>('/api/cycle/models'),
+  getCycleDossier: (projectId: string) =>
+    apiFetch<{
+      roleId: string;
+      roleName: string;
+      project: any;
+      includedModules: string[];
+      lockedModules: string[];
+      mismatches: string[];
+    }>(`/api/cycle/dossier/${projectId}`),
   chatWithCycle: (body: {
     prompt: string;
+    projectId?: string;
     modelOverride?: string;
     hasImages?: boolean;
     attachedChars?: number;
@@ -543,6 +553,12 @@ export const devosApi = {
     apiFetch<{
       live: boolean;
       reply: string | null;
+      dossierMeta?: {
+        project: any;
+        includedModules: string[];
+        lockedModules: string[];
+        mismatches: string[];
+      };
       routing: {
         lane: string;
         model: string;
@@ -771,5 +787,50 @@ export const devosApi = {
     apiFetch<{ imported: number; target: string }>(`/api/field-ops/project/${projectId}/import-csv`, {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+
+  // Verified Architect Design Parameters, 360° Site-Pin Tour, SHA-256 GC Captures & Blueprint Pins
+  getArchitectSpecs: (projectId: string) =>
+    apiFetch<{ spec: any; promptBlock: string; mismatches: string[] }>(`/api/site-visuals/specs/${projectId}`),
+  saveArchitectSpecs: (projectId: string, body: Record<string, any>) =>
+    apiFetch<{ spec: any; promptBlock: string; mismatches: string[] }>(`/api/site-visuals/specs/${projectId}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  listSiteTourPins: (projectId: string) =>
+    apiFetch<{ pins: any[] }>(`/api/site-visuals/pins/${projectId}`),
+  createSiteTourPin: (projectId: string, body: Record<string, any>) =>
+    apiFetch<{ pin: any }>(`/api/site-visuals/pins/${projectId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteSiteTourPin: (pinId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/site-visuals/pins/${pinId}`, {
+      method: 'DELETE',
+    }),
+  uploadSitePinCapture: (pinId: string, body: Record<string, any>) =>
+    apiFetch<{ capture: any }>(`/api/site-visuals/pins/${pinId}/captures`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  verifySiteCaptureProgress: (captureId: string) =>
+    apiFetch<{ captureId: string; hashMatches: boolean; sha256: string; aiCheckSummary: string; aiCheckedAt: string }>(
+      `/api/site-visuals/captures/${captureId}/verify-progress`,
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
+  deleteSitePinCapture: (captureId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/site-visuals/captures/${captureId}`, {
+      method: 'DELETE',
+    }),
+  listBlueprintPins: (projectId: string) =>
+    apiFetch<{ pins: any[] }>(`/api/site-visuals/blueprint-pins/${projectId}`),
+  createBlueprintPin: (projectId: string, body: Record<string, any>) =>
+    apiFetch<{ pin: any }>(`/api/site-visuals/blueprint-pins/${projectId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteBlueprintPin: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/site-visuals/blueprint-pins/${id}`, {
+      method: 'DELETE',
     }),
 };

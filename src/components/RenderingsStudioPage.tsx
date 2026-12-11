@@ -10,8 +10,12 @@ import {
   Layers,
   CheckCircle2,
   Maximize2,
+  Compass,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
+import { SiteTourAndSpecsPanel } from './SiteTourAndSpecsPanel';
 
 interface VisualBoard {
   id: string;
@@ -59,6 +63,23 @@ export const RenderingsStudioPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [lastPrompt, setLastPrompt] = useState<{ prompt: string; hint?: string } | null>(null);
   const [lightbox, setLightbox] = useState<VisualBoard | null>(null);
+  const [studioTab, setStudioTab] = useState<'renderings' | 'tour' | 'specs'>('renderings');
+  const [archPromptBlock, setArchPromptBlock] = useState<string>('');
+  const [archStatus, setArchStatus] = useState<string>('DRAFT');
+  const [archMismatches, setArchMismatches] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!selectedProjectId) return;
+    devosApi
+      .getArchitectSpecs(selectedProjectId)
+      .then((res) => {
+        setArchPromptBlock(res?.promptBlock || '');
+        setArchStatus(res?.spec?.verification_status || 'DRAFT');
+        setArchMismatches(Array.isArray(res?.mismatches) ? res.mismatches : []);
+        if (res?.spec?.stories) setStories(Number(res.spec.stories));
+      })
+      .catch(() => {});
+  }, [selectedProjectId]);
 
   useEffect(() => {
     devosApi
@@ -105,6 +126,7 @@ export const RenderingsStudioPage: React.FC = () => {
       visuals.find((v) => v.category === 'Site Plan') ||
       visuals[0];
 
+    const combinedNotes = [archPromptBlock, customNotes.trim()].filter(Boolean).join('\n\n');
     const res = await devosApi.generateFeasibilityRendering({
       schematicDataUrl: src?.dataUrl,
       cameraView: angle,
@@ -112,7 +134,7 @@ export const RenderingsStudioPage: React.FC = () => {
       units: Number(activeProject?.units || 120),
       stories,
       location: locationText || activeProject?.city || 'United States',
-      customNotes: customNotes.trim() || undefined,
+      customNotes: combinedNotes || undefined,
     });
 
     if (res?.imageDataUrl) {
@@ -231,6 +253,101 @@ export const RenderingsStudioPage: React.FC = () => {
         </div>
       )}
 
+      {/* 3-Tab Studio Switcher (Zero Extra Sidebar Clutter) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setStudioTab('renderings')}
+            className={`px-3.5 py-2 rounded-xl font-bold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+              studioTab === 'renderings'
+                ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> AI Concept Renderings
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab('tour')}
+            className={`px-3.5 py-2 rounded-xl font-bold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+              studioTab === 'tour'
+                ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" /> 360° Site-Pin Tour &amp; GC Daily Proof
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab('specs')}
+            className={`px-3.5 py-2 rounded-xl font-bold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+              studioTab === 'specs'
+                ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" /> Architect Design Parameters
+            {archStatus === 'ARCHITECT_VERIFIED' && (
+              <span className="px-1.5 py-0.2 rounded bg-emerald-950/60 text-emerald-300 font-mono text-[9px]">VERIFIED</span>
+            )}
+            {archMismatches.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 font-mono text-[9px] font-extrabold">
+                {archMismatches.length} !
+              </span>
+            )}
+          </button>
+        </div>
+        {archPromptBlock && studioTab === 'renderings' && (
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] inline-flex items-center gap-1">
+            <ShieldCheck className="w-3 h-3" /> Auto-Locked to {archStatus === 'ARCHITECT_VERIFIED' ? 'Verified' : 'Draft'} Architect Specs
+          </span>
+        )}
+      </div>
+
+      {archMismatches.length > 0 && studioTab === 'renderings' && (
+        <div className="bg-amber-500/10 border border-amber-500/35 rounded-xl px-4 py-2 text-[11px] text-amber-200 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            {archMismatches[0]}
+          </span>
+          <button type="button" onClick={() => setStudioTab('specs')} className="underline text-amber-300 font-semibold shrink-0 cursor-pointer">
+            Review Specs →
+          </button>
+        </div>
+      )}
+
+      {studioTab !== 'renderings' ? (
+        <SiteTourAndSpecsPanel
+          mode={studioTab}
+          projectId={selectedProjectId}
+          projectName={activeProject?.name || 'Development Concept'}
+          sitePlanDataUrl={
+            (visuals.find((v) => v.id === sourceVisualId) || visuals.find((v) => v.category === 'Site Plan') || visuals[0])
+              ?.dataUrl
+          }
+          onUploadSitePlan={(dataUrl, fileName) => {
+            const item: VisualBoard = {
+              id: `vis_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              title: fileName.replace(/\.[^.]+$/, ''),
+              category: 'Site Plan',
+              dataUrl,
+              createdAt: new Date().toISOString(),
+            };
+            setVisuals((prev) => [item, ...prev]);
+            setSourceVisualId(item.id);
+            setStatusMsg(`Loaded "${item.title}" onto the 2D Site Plan pin map.`);
+          }}
+          onSpecsUpdated={(pb, st, mm) => {
+            setArchPromptBlock(pb);
+            setArchStatus(st);
+            setArchMismatches(mm);
+          }}
+          onStatus={setStatusMsg}
+          onError={setErrorMsg}
+        />
+      ) : (
+        <>
       {/* Main 2-Column Studio: Step 1 Upload Blueprint + Step 2 Multi-Angle Generator */}
       <div className="grid lg:grid-cols-12 gap-5">
         {/* Left: Blueprint / Schematic Upload */}
@@ -557,6 +674,8 @@ export const RenderingsStudioPage: React.FC = () => {
             <img src={lightbox.dataUrl} alt={lightbox.title} className="w-full max-h-[75vh] object-contain rounded-xl bg-slate-950" />
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

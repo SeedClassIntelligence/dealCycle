@@ -26,6 +26,7 @@ import { LenderSyndicatorDesk } from './LenderSyndicatorDesk';
 import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
 import { FeasibilityDeepAnalytics } from './FeasibilityDeepAnalytics';
 import { MarketQapIntelligencePage } from './MarketQapIntelligencePage';
+import { BlueprintRevisionOverlayPanel } from './BlueprintRevisionOverlayPanel';
 import { ActiveView } from './Navigation';
 import { EffectiveVisibilityPolicy } from '../config/roleVisibility';
 import { InfoTooltip } from './InfoTooltip';
@@ -166,6 +167,20 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
     revisionLabel: 'Rev 1',
     revisionNotes: '',
   });
+  const [vaultSubTab, setVaultSubTab] = useState<'vault' | 'overlay'>('vault');
+  const [vaultProjects, setVaultProjects] = useState<any[]>([]);
+  const [vaultProjectId, setVaultProjectId] = useState<string>('');
+  useEffect(() => {
+    if (page !== 'vault' || !getStoredToken()) return;
+    devosApi
+      .listProjects()
+      .then((list) => {
+        const arr = Array.isArray(list) ? list : [];
+        setVaultProjects(arr);
+        if (arr[0] && !vaultProjectId) setVaultProjectId(arr[0].id);
+      })
+      .catch(() => {});
+  }, [page]);
   const [vaultFilter, setVaultFilter] = useState<
     | 'ALL'
     | 'PLANS'
@@ -1360,6 +1375,58 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
               </label>
             </div>
 
+            {/* Sub-Tab Bar: Document Vault vs. Blueprint Red/Blue Revision Overlay & Sheet Pins */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setVaultSubTab('vault')}
+                  className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                    vaultSubTab === 'vault'
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  Document Vault &amp; Smart Intake
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVaultSubTab('overlay')}
+                  className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                    vaultSubTab === 'overlay'
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  Revision Overlay (Red / Blue Diff) &amp; Sheet Pins
+                </button>
+              </div>
+              {vaultSubTab === 'overlay' && vaultProjects.length > 0 && (
+                <select
+                  value={vaultProjectId}
+                  onChange={(e) => setVaultProjectId(e.target.value)}
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs"
+                >
+                  {vaultProjects.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {vaultSubTab === 'overlay' ? (
+              <BlueprintRevisionOverlayPanel
+                projectId={vaultProjectId}
+                onJumpToSheet={(targetSheet) => {
+                  setVaultFilter('PLANS');
+                  setVaultSubTab('vault');
+                  setStatusMsg(`Filtered Plans & Drawings for sheet callout target: "${targetSheet}".`);
+                }}
+                onStatus={(msg) => setStatusMsg(msg)}
+                onError={(msg) => setErrorMsg(msg)}
+              />
+            ) : (
+              <>
             {/* Complete Real Estate Development Document Taxonomy */}
             <div className="flex flex-wrap gap-2">
               {[
@@ -1525,7 +1592,9 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                 />
               </label>
             </div>
-          </div>
+              </>
+            )}
+            </div>
         );
       })()}
 

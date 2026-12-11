@@ -6,6 +6,10 @@ const express = require('express');
 const router = express.Router();
 const { resolveEffectiveVisibility } = require('../middleware/visibility');
 const {
+  buildRoleFirewalledDossier,
+  buildDeterministicDossierReply,
+} = require('../services/dealContextAggregator');
+const {
   LANES,
   CURATED_MODELS,
   TIER_LIMITS,
@@ -49,10 +53,38 @@ router.get('/models', async (req, res) => {
   });
 });
 
+// Live Role-Firewalled Deal-Wide Dossier inspection (shows which modules are loaded vs. redacted)
+router.get('/dossier/:projectId', async (req, res, next) => {
+  try {
+    const policy = await resolveEffectiveVisibility(
+      req.organizationId,
+      req.authorization?.roleId,
+      req.user?.email
+    );
+    const pid = req.params.projectId === 'auto' ? null : req.params.projectId;
+    const dossier = await buildRoleFirewalledDossier({
+      organizationId: req.organizationId,
+      projectId: pid,
+      policy,
+    });
+    res.json({
+      roleId: policy.roleId,
+      roleName: policy.roleName,
+      project: dossier.project,
+      includedModules: dossier.includedModules,
+      lockedModules: dossier.lockedModules,
+      mismatches: dossier.mismatches,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/chat', async (req, res, next) => {
   try {
     const {
       prompt,
+      projectId = null,
       modelOverride = 'auto',
       hasImages = false,
       attachedChars = 0,
@@ -126,6 +158,18 @@ router.post('/chat', async (req, res, next) => {
       req.authorization?.roleId,
       req.user?.email
     );
+    const dossier = await buildRoleFirewalledDossier({
+      organizationId: req.organizationId,
+      projectId: projectId && projectId !== 'auto' ? String(projectId) : null,
+      policy: visPolicy,
+    });
+    const dossierMeta = {
+      project: dossier.project,
+      includedModules: dossier.includedModules,
+      lockedModules: dossier.lockedModules,
+      mismatches: dossier.mismatches,
+    };
+
     const lockedTopics = [];
     if (!visPolicy.isAdmin && visPolicy.fieldLocks) {
       if (!visPolicy.fieldLocks.canViewAcquisitionPrice) lockedTopics.push('acquisition/land purchase price');
@@ -136,14 +180,19 @@ router.post('/chat', async (req, res, next) => {
       if (!visPolicy.fieldLocks.canViewWorkforceCaseNotes) lockedTopics.push('CHW/resident workforce privacy case notes');
     }
 
+    // Never trust unverified client financial snippets for restricted roles — only attach server-side firewalled dossier
+    const safeClientNote =
+      visPolicy.isAdmin && contextSnapshot ? `\nADDITIONAL ACTIVE SCREEN NOTE:\n${String(contextSnapshot).slice(0, 2000)}` : '';
+
     const systemPrompt = [
       'You are Cycle, the built-in Real Estate Development AI Operating System assistant inside DealCycle (dealcycle.co).',
-      'Answer concisely, accurately, and directly using the live PostgreSQL workspace context provided below.',
-      'Never invent numbers not present in the context; flag missing items clearly.',
+      'Answer concisely, accurately, and directly using the live role-firewalled PostgreSQL deal dossier below.',
+      'Cite concrete counts/codes (e.g., RFI-001, unit counts, parking stalls, capture dates). Never invent numbers not present in the dossier; flag mismatches and missing items clearly.',
       lockedTopics.length > 0
-        ? `ROLE VISIBILITY FIREWALL (${visPolicy.roleName}): You MUST NOT disclose, estimate, or summarize: ${lockedTopics.join(', ')}. If asked, explain politely that access is restricted by the organization's Developer Admin.`
+        ? `ROLE VISIBILITY FIREWALL (${visPolicy.roleName}): The following topics have been stripped and MUST NOT be disclosed, estimated, or reconstructed: ${lockedTopics.join(', ')}. If asked, explain politely that access is restricted by the organization's Developer Admin.`
         : '',
-      contextSnapshot ? `\nLIVE WORKSPACE CONTEXT:\n${String(contextSnapshot).slice(0, 12000)}` : '',
+      `\nLIVE DEAL-WIDE POSTGRESQL DOSSIER:\n${dossier.text}`,
+      safeClientNote,
     ]
       .filter(Boolean)
       .join('\n');
@@ -163,6 +212,7 @@ router.post('/chat', async (req, res, next) => {
       return res.json({
         live: true,
         reply: localRes.content,
+        dossierMeta,
         routing: {
           lane: 'local',
           model: localRes.usedModel,
@@ -182,9 +232,11 @@ router.post('/chat', async (req, res, next) => {
       : (process.env.OPENROUTER_API_KEY || '').trim();
 
     if (!apiKey) {
+      const deterministicReply = buildDeterministicDossierReply(prompt, dossier, visPolicy);
       return res.json({
         live: false,
-        reply: null,
+        reply: deterministicReply,
+        dossierMeta,
         routing: {
           lane: plan.lane,
           model: plan.model,
@@ -194,7 +246,7 @@ router.post('/chat', async (req, res, next) => {
           visionSubstituted: plan.visionSubstituted,
           isByok: plan.isByok,
         },
-        hint: 'Set OPENROUTER_API_KEY in backend/.env (or run local Ollama) to stream live AI responses.',
+        hint: 'Answered from live role-firewalled PostgreSQL dossier. Add OPENROUTER_API_KEY (or local Ollama) for free-form LLM synthesis.',
       });
     }
 
@@ -219,6 +271,7 @@ router.post('/chat', async (req, res, next) => {
     res.json({
       live: true,
       reply: result.content,
+      dossierMeta,
       routing: {
         lane: plan.lane,
         model: result.usedModel || plan.model,

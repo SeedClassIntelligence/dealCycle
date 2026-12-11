@@ -106,6 +106,7 @@ app.use('/api/visibility',     protect, resolveOrganizationContext, require('./r
 app.use('/api/projects',       protect, resolveOrganizationContext, require('./routes/projects'));
 app.use('/api/tasks',          protect, resolveOrganizationContext, requireModuleVisible('exec_tasks'), require('./routes/tasks'));
 app.use('/api/field-ops',      protect, resolveOrganizationContext, requireModuleVisible('exec_tasks'), require('./routes/fieldOps'));
+app.use('/api/site-visuals',   protect, resolveOrganizationContext, require('./routes/siteVisuals'));
 app.use('/api/contracts',      protect, resolveOrganizationContext, requireModuleVisible('exec_contracts'), require('./routes/contracts'));
 app.use('/api/permits',        protect, resolveOrganizationContext, requireModuleVisible('exec_permits'), require('./routes/permits'));
 app.use('/api/capital',        protect, resolveOrganizationContext, requireModuleVisible(['exec_capital', 'lender_desk']), require('./routes/capital'));

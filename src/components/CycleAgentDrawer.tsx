@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send, ArrowRight, ShieldCheck, Volume2 } from 'lucide-react';
+import { Sparkles, X, Send, ArrowRight, ShieldCheck, Volume2, Lock } from 'lucide-react';
 import { ActiveView } from './Navigation';
 import { devosApi, getStoredToken } from '../utils/devosApi';
 import { speakCycleText } from '../utils/cycleAudioGuide';
@@ -32,6 +32,13 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
     { id: 'z-ai/glm-5.3-flash', label: 'GLM-5.3 Flash (MIT, 1M ctx)' },
   ]);
   const [openRouterLive, setOpenRouterLive] = useState(false);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('auto');
+  const [dossierMeta, setDossierMeta] = useState<{
+    includedModules: string[];
+    lockedModules: string[];
+    mismatches: string[];
+  } | null>(null);
   const [messages, setMessages] = useState<CycleMessage[]>([
     {
       id: 'welcome',
@@ -52,7 +59,31 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
         setOpenRouterLive(Boolean(res?.configured));
       })
       .catch(() => {});
+    devosApi
+      .listProjects()
+      .then((list) => {
+        const arr = Array.isArray(list) ? list : [];
+        setProjects(arr);
+        if (arr[0] && selectedProjectId === 'auto') {
+          setSelectedProjectId(arr[0].id);
+        }
+      })
+      .catch(() => {});
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !getStoredToken()) return;
+    devosApi
+      .getCycleDossier(selectedProjectId || 'auto')
+      .then((d) => {
+        setDossierMeta({
+          includedModules: d.includedModules || [],
+          lockedModules: d.lockedModules || [],
+          mismatches: d.mismatches || [],
+        });
+      })
+      .catch(() => {});
+  }, [open, selectedProjectId]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -188,9 +219,17 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
         try {
           const llm = await devosApi.chatWithCycle({
             prompt: clean,
+            projectId: selectedProjectId && selectedProjectId !== 'auto' ? selectedProjectId : undefined,
             modelOverride,
             contextSnapshot: localReply.text,
           });
+          if (llm?.dossierMeta) {
+            setDossierMeta({
+              includedModules: llm.dossierMeta.includedModules || [],
+              lockedModules: llm.dossierMeta.lockedModules || [],
+              mismatches: llm.dossierMeta.mismatches || [],
+            });
+          }
           if (llm?.routing) {
             routingMeta = {
               lane: llm.routing.lane,
@@ -200,11 +239,11 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
               live: llm.live,
             };
           }
-          if (llm?.live && llm?.reply) {
+          if (llm?.reply) {
             finalText = llm.reply;
           }
         } catch {
-          // Graceful fallback to deterministic PostgreSQL workspace answer
+          // Graceful fallback to deterministic workspace answer
         }
       }
 
@@ -267,6 +306,40 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
             </button>
           </div>
 
+          {/* Active Deal / Project Scope + Live Role-Firewalled Context Chips */}
+          {projects.length > 0 && (
+            <div className="px-3 py-2 bg-slate-950 border-b border-slate-800 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-mono uppercase text-slate-400 shrink-0">Deal Brain</span>
+                <select
+                  value={selectedProjectId}
+                  onChange={(e) => setSelectedProjectId(e.target.value)}
+                  className="flex-1 bg-slate-900 border border-emerald-500/35 rounded-md px-2 py-1 text-[10px] text-white font-semibold cursor-pointer truncate"
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.units || 0}u)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {dossierMeta && (
+                <div className="flex flex-wrap gap-1">
+                  {dossierMeta.includedModules.slice(0, 7).map((m) => (
+                    <span key={m} className="px-1.5 py-0.2 rounded bg-emerald-500/10 border border-emerald-500/25 text-[9px] font-mono text-emerald-300">
+                      ✓ {m}
+                    </span>
+                  ))}
+                  {dossierMeta.lockedModules.map((m) => (
+                    <span key={m} className="px-1.5 py-0.2 rounded bg-rose-500/10 border border-rose-500/25 text-[9px] font-mono text-rose-300 inline-flex items-center gap-0.5">
+                      <Lock className="w-2.5 h-2.5" /> {m}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ZDR Model Selector Bar */}
           <div className="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center gap-2">
             <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[9px] uppercase shrink-0">
@@ -289,10 +362,11 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
           {/* Quick Prompt Chips */}
           <div className="px-3 py-2 bg-slate-950/60 border-b border-slate-800/80 flex flex-wrap gap-1.5">
             {[
+              'Deal-wide snapshot',
+              'Architect specs & mismatches',
+              'Open RFIs & site photos',
               'What is blocking my project?',
               'Summarize capital & ACR',
-              'Check permits & contracts',
-              'Next step in DealCycle',
             ].map((chip) => (
               <button
                 key={chip}
