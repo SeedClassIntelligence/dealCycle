@@ -27,6 +27,7 @@ import { devosApi } from '../utils/devosApi';
 import { speakCycleText, stopCycleSpeech } from '../utils/cycleAudioGuide';
 
 interface LandingPageProps {
+  initialView?: 'home' | 'competitors';
   onEnterPlatform: () => void;
   onOpenIntakePortal: () => void;
   onOpenWebinarRoom?: () => void;
@@ -142,13 +143,14 @@ const WEBINAR_CHAPTERS = [
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
+  initialView = 'home',
   onEnterPlatform,
   onOpenIntakePortal,
   onOpenWebinarRoom,
   onSubmitOpportunity,
   minUnits = null,
 }) => {
-  const [pageView, setPageView] = useState<'home' | 'competitors'>('home');
+  const [pageView, setPageView] = useState<'home' | 'competitors'>(initialView);
   const [webName, setWebName] = useState('');
   const [webOrg, setWebOrg] = useState('');
   const [webEmail, setWebEmail] = useState('');
@@ -1042,14 +1044,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </main>
       )}
 
-      <footer className="border-t border-slate-900 py-5 px-4 text-center text-xs text-slate-500">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>DealCycle (dealcycle.co) · Multi-Tenant Real Estate Development Operating System</span>
-          <div className="flex items-center gap-4">
-            <button onClick={() => setPageView('home')} className="hover:text-emerald-400 cursor-pointer">Platform</button>
-            <button onClick={() => setPageView('competitors')} className="hover:text-emerald-400 cursor-pointer">Competitors</button>
-            <button onClick={scrollToIntake} className="hover:text-emerald-400 cursor-pointer">Submit Property</button>
-            <button onClick={onEnterPlatform} className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer">Sign In</button>
+      <footer className="border-t border-slate-900 py-8 px-4 text-xs text-slate-500">
+        <div className="max-w-6xl mx-auto space-y-5">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 text-[11px] text-slate-400">
+            <span className="font-mono uppercase text-[10px] text-slate-500">Platform Modules:</span>
+            <a href="/?page=lihtc-underwriting" className="hover:text-emerald-400">4%/9% LIHTC &amp; Twin</a>
+            <a href="/?page=qap-market-intel" className="hover:text-emerald-400">State QAP &amp; Census ACS</a>
+            <a href="/?page=partner-accountability" className="hover:text-emerald-400">Partner NDAs, SLAs &amp; E-Sign</a>
+            <a href="/?page=permits-email" className="hover:text-emerald-400">Permits &amp; 10-Day Cure</a>
+            <a href="/?page=renderings-studio" className="hover:text-emerald-400">Renderings Studio</a>
+            <a href="/?page=construction-draws" className="hover:text-emerald-400">ACR &amp; Lender Draws</a>
+            <a href="/?page=single-tenant" className="hover:text-emerald-400">Private Single-Tenant Edition</a>
+            <a href="/?webinar=live" className="hover:text-emerald-400 text-emerald-300">Executive Webinar</a>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-3 border-t border-slate-900">
+            <span>DealCycle (dealcycle.co) · Multi-Tenant &amp; Private Single-Tenant Real Estate Development Operating System</span>
+            <div className="flex items-center gap-4">
+              <button onClick={() => setPageView('home')} className="hover:text-emerald-400 cursor-pointer">Platform</button>
+              <a href="/?page=compare" onClick={(e) => { e.preventDefault(); setPageView('competitors'); }} className="hover:text-emerald-400 cursor-pointer">Compare</a>
+              <button onClick={scrollToIntake} className="hover:text-emerald-400 cursor-pointer">Submit Property</button>
+              <button onClick={onEnterPlatform} className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer">Sign In</button>
+            </div>
           </div>
         </div>
       </footer>

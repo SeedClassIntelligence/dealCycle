@@ -25,6 +25,7 @@ import { PartnerSignPortal } from './components/PartnerSignPortal';
 import { HelpGuidePage } from './components/HelpGuidePage';
 import { RenderingsStudioPage } from './components/RenderingsStudioPage';
 import { EvergreenWebinarRoom } from './components/EvergreenWebinarRoom';
+import { PublicFeatureSeoPage, PUBLIC_SEO_PAGES } from './components/PublicFeatureSeoPage';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { BRAND } from './config/brandConfig';
@@ -93,6 +94,9 @@ export default function App() {
   const hasInviteParam = Boolean(inviteTokenParam);
   const hasPublicIntakeParam = params?.get('portal') === 'intake';
   const hasWebinarParam = Boolean(params?.get('webinar'));
+  const publicPageParam = (params?.get('page') || '').trim().toLowerCase();
+  const initialFeaturePage = PUBLIC_SEO_PAGES[publicPageParam] ? publicPageParam : '';
+  const initialComparePage = publicPageParam === 'compare';
 
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>(mockOrganizations);
@@ -123,8 +127,9 @@ export default function App() {
   const [isNewDealModalOpen, setIsNewDealModalOpen] = useState(false);
   const [showPublicIntake, setShowPublicIntake] = useState(hasPublicIntakeParam);
   const [showWebinar, setShowWebinar] = useState(hasWebinarParam);
+  const [publicFeatureSlug, setPublicFeatureSlug] = useState(initialFeaturePage);
   const [showLanding, setShowLanding] = useState(
-    !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !hasWebinarParam && !getStoredToken()
+    !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !hasWebinarParam && !initialFeaturePage && !getStoredToken()
   );
   const [refreshNonce, setRefreshNonce] = useState(0);
 
@@ -463,6 +468,37 @@ export default function App() {
     );
   }
 
+  // PUBLIC SEO VIEW 1B: Dedicated Platform Module Showcase Pages (?page=lihtc-underwriting, etc.)
+  if (publicFeatureSlug) {
+    return (
+      <PublicFeatureSeoPage
+        slug={publicFeatureSlug}
+        onBackHome={() => {
+          setPublicFeatureSlug('');
+          setShowLanding(true);
+        }}
+        onOpenCompare={() => {
+          setPublicFeatureSlug('');
+          setShowLanding(true);
+          try {
+            window.history.pushState({}, '', '/?page=compare');
+          } catch {
+            // ignore
+          }
+        }}
+        onOpenWebinar={() => {
+          setPublicFeatureSlug('');
+          setShowWebinar(true);
+        }}
+        onEnterPlatform={() => {
+          setPublicFeatureSlug('');
+          setShowLanding(false);
+          setActiveViewState('funnel');
+        }}
+      />
+    );
+  }
+
   // PUBLIC SEO VIEW 2: External Property Submission Portal (outside private dashboard)
   if (showPublicIntake) {
     return (
@@ -509,6 +545,7 @@ export default function App() {
   if (showLanding) {
     return (
       <LandingPage
+        initialView={initialComparePage ? 'competitors' : 'home'}
         onEnterPlatform={() => {
           setActiveViewState('funnel');
           setShowLanding(false);
