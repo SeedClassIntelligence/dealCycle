@@ -29,6 +29,7 @@ import { speakCycleText, stopCycleSpeech } from '../utils/cycleAudioGuide';
 interface LandingPageProps {
   onEnterPlatform: () => void;
   onOpenIntakePortal: () => void;
+  onOpenWebinarRoom?: () => void;
   onSubmitOpportunity?: (submissionData: any) => void;
   minUnits?: number | null;
 }
@@ -143,6 +144,7 @@ const WEBINAR_CHAPTERS = [
 export const LandingPage: React.FC<LandingPageProps> = ({
   onEnterPlatform,
   onOpenIntakePortal,
+  onOpenWebinarRoom,
   onSubmitOpportunity,
   minUnits = null,
 }) => {
@@ -411,11 +413,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={scrollToWebinar}
+                onClick={onOpenWebinarRoom || scrollToWebinar}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
               >
                 <Play className="w-4 h-4" />
-                <span>Watch 35-Min Executive Briefing</span>
+                <span>Watch Executive Webinar</span>
               </button>
               <button
                 onClick={scrollToIntake}
@@ -466,11 +468,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Compare vs. Rabbet, Northspyre &amp; Dealpath</span>
               </button>
               <button
-                onClick={scrollToWebinar}
+                onClick={onOpenWebinarRoom || scrollToWebinar}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
               >
                 <Play className="w-4 h-4" />
-                <span>Watch 35-Min Executive Briefing</span>
+                <span>Watch Executive Webinar</span>
               </button>
               <button
                 onClick={scrollToIntake}
@@ -812,6 +814,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <p className="text-sm text-slate-300 leading-relaxed">
                     Watch our on-demand executive briefing built for real estate principals, VPs of Development, CDCs, and Housing Authorities. See how teams replace Dealpath, fragile Excel models, DocuSign, Procore, and Rabbet — and choose between <strong className="text-white">Multi-Tenant SaaS</strong> or a <strong className="text-emerald-300">Private Single-Tenant Edition</strong> branded to your firm.
                   </p>
+
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
+                    <video
+                      src="/dealcycle-pitch.mp4"
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full aspect-video bg-slate-950"
+                    />
+                  </div>
+
+                  {onOpenWebinarRoom && (
+                    <button
+                      type="button"
+                      onClick={onOpenWebinarRoom}
+                      className="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5" /> Open Full-Screen 10-Slide Evergreen Webinar Room →
+                    </button>
+                  )}
 
                   <div className="space-y-2.5 text-xs pt-1">
                     {WEBINAR_CHAPTERS.map((ch, idx) => (

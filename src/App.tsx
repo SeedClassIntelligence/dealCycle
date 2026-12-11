@@ -24,6 +24,7 @@ import { FeedbackWidget } from './components/FeedbackWidget';
 import { PartnerSignPortal } from './components/PartnerSignPortal';
 import { HelpGuidePage } from './components/HelpGuidePage';
 import { RenderingsStudioPage } from './components/RenderingsStudioPage';
+import { EvergreenWebinarRoom } from './components/EvergreenWebinarRoom';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { BRAND } from './config/brandConfig';
@@ -91,6 +92,7 @@ export default function App() {
   const inviteTokenParam = params?.get('invite') || '';
   const hasInviteParam = Boolean(inviteTokenParam);
   const hasPublicIntakeParam = params?.get('portal') === 'intake';
+  const hasWebinarParam = Boolean(params?.get('webinar'));
 
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [organizations, setOrganizations] = useState<OrganizationRecord[]>(mockOrganizations);
@@ -120,8 +122,9 @@ export default function App() {
   const [viewHistory, setViewHistory] = useState<ActiveView[]>([]);
   const [isNewDealModalOpen, setIsNewDealModalOpen] = useState(false);
   const [showPublicIntake, setShowPublicIntake] = useState(hasPublicIntakeParam);
+  const [showWebinar, setShowWebinar] = useState(hasWebinarParam);
   const [showLanding, setShowLanding] = useState(
-    !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !getStoredToken()
+    !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !hasWebinarParam && !getStoredToken()
   );
   const [refreshNonce, setRefreshNonce] = useState(0);
 
@@ -438,17 +441,29 @@ export default function App() {
     }
   };
 
-  // DIRECT PARTNER E-SIGNATURE PORTAL (?sign=<envelopeId>) — bypasses private preview gate so external partners can execute directly
+  // DIRECT PARTNER E-SIGNATURE PORTAL (?sign=<envelopeId>) — unauthenticated partner signing
   if (signEnvelopeParam) {
     return <PartnerSignPortal envelopeId={signEnvelopeParam} />;
   }
 
-  // PRIVATE PARTNER PASSCODE GATE: Blocks entire site until passcode is entered
-  if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {
-    return <PrivateAccessGate onUnlocked={() => setPasscodeUnlocked(true)} />;
+  // PUBLIC SEO VIEW 1: Dedicated Evergreen Sales Webinar Room (?webinar=live) — 100% Google-indexable
+  if (showWebinar) {
+    return (
+      <EvergreenWebinarRoom
+        onBackHome={() => {
+          setShowWebinar(false);
+          setShowLanding(true);
+        }}
+        onEnterPlatform={() => {
+          setShowWebinar(false);
+          setShowLanding(false);
+          setActiveViewState('funnel');
+        }}
+      />
+    );
   }
 
-  // PUBLIC FRONT-DOOR VIEW 1: External Property Submission Portal (outside private dashboard)
+  // PUBLIC SEO VIEW 2: External Property Submission Portal (outside private dashboard)
   if (showPublicIntake) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -490,7 +505,7 @@ export default function App() {
     );
   }
 
-  // PUBLIC FRONT-DOOR VIEW 2: Marketing / Product Landing Page
+  // PUBLIC SEO VIEW 3: Marketing / Compare / Evergreen Briefing Landing Page (100% Google-indexable)
   if (showLanding) {
     return (
       <LandingPage
@@ -502,10 +517,19 @@ export default function App() {
           setShowLanding(false);
           setShowPublicIntake(true);
         }}
+        onOpenWebinarRoom={() => {
+          setShowLanding(false);
+          setShowWebinar(true);
+        }}
         onSubmitOpportunity={handlePublicSubmission}
         minUnits={tenantCriteria.minUnits}
       />
     );
+  }
+
+  // PRIVATE WORKSPACE PASSCODE GATE: Protects live deals, underwriting & KGDG private edition behind DEALCYCLE-849
+  if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {
+    return <PrivateAccessGate onUnlocked={() => setPasscodeUnlocked(true)} />;
   }
 
   // STRICT ENTERPRISE AUTH GATE: Bypassed while OPEN_ACCESS_MODE is true (flip flag to re-enable)
