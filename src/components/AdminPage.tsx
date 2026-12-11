@@ -3,6 +3,7 @@ import { UserPlus, Copy } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { WorkspaceSetupPanel } from './WorkspaceSetupPanel';
 import { AdminWebinarFunnelPanel } from './AdminWebinarFunnelPanel';
+import { AdminMarginMeterPanel } from './AdminMarginMeterPanel';
 import { RoleVisibilityMatrixPanel } from './RoleVisibilityMatrixPanel';
 import { EffectiveVisibilityPolicy, INVITE_ROLE_OPTIONS } from '../config/roleVisibility';
 
@@ -349,6 +350,9 @@ export const AdminPage: React.FC<Props> = ({
           <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Portfolio Value</div>
         </div>
       </div>
+
+      {/* Master Admin Tenant Unit-Economics & Live Margin Meter */}
+      <AdminMarginMeterPanel onStatus={onStatus} onError={onError} />
 
       {/* Self-Hosted Evergreen Webinar Funnel, Watch-Time Segments & Follow-Up Email Queue */}
       <AdminWebinarFunnelPanel onStatus={onStatus} onError={onError} />

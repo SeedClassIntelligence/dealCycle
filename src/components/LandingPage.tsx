@@ -845,7 +845,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
                     <video
-                      src="/dealcycle-preview-60s.mp4"
+                      src="/dealcycle-preview-60s.mp4?v=02b18ae"
                       controls
                       playsInline
                       preload="metadata"

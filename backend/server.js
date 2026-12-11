@@ -11,6 +11,7 @@ const { v4: uuidv4 } = require('uuid');
 const { sanitizeInputs } = require('./middleware/validate');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // ── SECURITY HEADERS ───────────────────────────
 app.use(helmet({
@@ -62,10 +63,10 @@ app.use(cors({
 }));
 
 // ── RATE LIMITING ──────────────────────────────
-const authLimit = process.env.TEST_MODE === 'true' ? 1000 : 10;
-const apiLimit = process.env.TEST_MODE === 'true' ? 10000 : 100;
-app.use('/api/', rateLimit({ windowMs: 15*60*1000, max: apiLimit, message: { error: 'Too many requests' } }));
-app.use('/api/auth/', rateLimit({ windowMs: 15*60*1000, max: authLimit, message: { error: 'Too many login attempts. Try again in 15 minutes.' } }));
+const authLimit = process.env.TEST_MODE === 'true' ? 1000 : 30;
+const apiLimit = process.env.TEST_MODE === 'true' ? 10000 : 600;
+app.use('/api/', rateLimit({ windowMs: 15*60*1000, max: apiLimit, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests' } }));
+app.use('/api/auth/', rateLimit({ windowMs: 15*60*1000, max: authLimit, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many login attempts. Try again in 15 minutes.' } }));
 
 // ── LOGGING ────────────────────────────────────
 if (process.env.NODE_ENV === 'production') {

@@ -44,10 +44,11 @@ interface Props {
   onEnterPlatform: () => void;
 }
 
+const VIDEO_CACHE_VER = 'v=02b18ae';
 const CHECKLIST_PDF = '/DealCycle_Tech_Stack_Audit_Checklist.pdf';
-const PREVIEW_MP4 = '/dealcycle-preview-60s.mp4';
-const HIGHLIGHT_MP4 = '/dealcycle-highlight-4m.mp4';
-const FULL_BRIEFING_MP4 = '/dealcycle-executive-briefing.mp4';
+const PREVIEW_MP4 = `/dealcycle-preview-60s.mp4?${VIDEO_CACHE_VER}`;
+const HIGHLIGHT_MP4 = `/dealcycle-highlight-4m.mp4?${VIDEO_CACHE_VER}`;
+const FULL_BRIEFING_MP4 = `/dealcycle-executive-briefing.mp4?${VIDEO_CACHE_VER}`;
 
 const SIMULATED_QA = [
   {

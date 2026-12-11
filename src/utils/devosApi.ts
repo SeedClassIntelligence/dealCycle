@@ -833,4 +833,32 @@ export const devosApi = {
     apiFetch<{ deleted: boolean; id: string }>(`/api/site-visuals/blueprint-pins/${id}`, {
       method: 'DELETE',
     }),
+
+  // Master Admin Tenant Unit-Economics & Live Margin Meter
+  getAdminMarginMeter: () =>
+    apiFetch<{
+      month: string;
+      summary: any;
+      planPresets: Record<string, any>;
+      tenants: any[];
+      recentSupportLogs: any[];
+    }>('/api/admin/margin-meter'),
+  updateTenantPlan: (orgId: string, body: Record<string, any>) => {
+    const oid = encodeURIComponent(orgId);
+    return apiFetch<{ profile: any }>(`/api/admin/margin-meter/${oid}/plan`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+  logTenantSupportHours: (orgId: string, body: { hours: number; category?: string; summary?: string; loggedDate?: string }) => {
+    const oid = encodeURIComponent(orgId);
+    return apiFetch<{ log: any }>(`/api/admin/margin-meter/${oid}/support-hours`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteTenantSupportLog: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/admin/margin-meter/support-hours/${id}`, {
+      method: 'DELETE',
+    }),
 };
