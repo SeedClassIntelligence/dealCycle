@@ -133,6 +133,28 @@ export default function App() {
   );
   const [refreshNonce, setRefreshNonce] = useState(0);
 
+  // Keep <link rel="canonical"> matched to the active public SEO route so Google indexes each page separately
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      const keepParams = new URLSearchParams();
+      if (url.searchParams.get('page')) keepParams.set('page', url.searchParams.get('page')!);
+      else if (url.searchParams.get('webinar')) keepParams.set('webinar', url.searchParams.get('webinar')!);
+      else if (url.searchParams.get('portal')) keepParams.set('portal', url.searchParams.get('portal')!);
+      const qs = keepParams.toString();
+      const canonicalHref = `https://dealcycle.co/${qs ? `?${qs}` : ''}`;
+      let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'canonical';
+        document.head.appendChild(link);
+      }
+      link.href = canonicalHref;
+    } catch {
+      // ignore
+    }
+  }, [showLanding, showWebinar, showPublicIntake, publicFeatureSlug]);
+
   // In OPEN_ACCESS_MODE, silently connect to the live preview session if available (zero login prompt)
   useEffect(() => {
     if (!OPEN_ACCESS_MODE || getStoredToken()) return;
