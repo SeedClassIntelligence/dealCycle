@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { UserPlus, Copy } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { WorkspaceSetupPanel } from './WorkspaceSetupPanel';
+import { AdminWebinarFunnelPanel } from './AdminWebinarFunnelPanel';
 
 interface Props {
   page: 'team' | 'super';
@@ -317,6 +318,9 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
           <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Portfolio Value</div>
         </div>
       </div>
+
+      {/* Self-Hosted Evergreen Webinar Funnel, Watch-Time Segments & Follow-Up Email Queue */}
+      <AdminWebinarFunnelPanel onStatus={onStatus} onError={onError} />
 
       {/* Inbound Leads, Public Intake & Consulting Queue */}
       <div className="space-y-3">

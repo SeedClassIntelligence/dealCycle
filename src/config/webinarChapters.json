@@ -1,0 +1,40 @@
+{
+  "totalDurationSeconds": 1342,
+  "chapters": [
+    {
+      "key": "hook",
+      "label": "The Hook & Frankenstein Tech Stack",
+      "startSeconds": 0
+    },
+    {
+      "key": "framework",
+      "label": "The 3-Pillar DealCycle Framework",
+      "startSeconds": 163
+    },
+    {
+      "key": "demo1",
+      "label": "Demo 1: Site Screening \u2192 LIHTC & QAP",
+      "startSeconds": 293
+    },
+    {
+      "key": "demo2",
+      "label": "Demo 2: Living Capital Stacks & Draws",
+      "startSeconds": 669
+    },
+    {
+      "key": "demo3",
+      "label": "Demo 3: Partner SLAs, Permits & Portfolio",
+      "startSeconds": 788
+    },
+    {
+      "key": "roi",
+      "label": "ROI & Case Study Breakdown",
+      "startSeconds": 1067
+    },
+    {
+      "key": "offer",
+      "label": "Deployment Options & Executive Q&A",
+      "startSeconds": 1154
+    }
+  ]
+}

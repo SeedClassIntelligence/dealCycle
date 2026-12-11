@@ -6,6 +6,13 @@ backend/storage/
 build/
 dist/
 dist-kgdg/
+video/webinar-suite/audio/
+video/webinar-suite/clips/
+video/webinar-suite/ui/
+video/webinar-suite/framed/
+video/webinar-suite/slides/
+video/webinar-suite/*.mp4
+video/dealcycle-pitch/.hyperframes/
 coverage/
 .DS_Store
 *.log

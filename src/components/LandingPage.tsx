@@ -445,43 +445,55 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 One Operating System From Raw Land to Stabilized Building.
               </h1>
               <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-3xl">
+                Eliminate spreadsheet blind spots from raw land to stabilized building —{' '}
+                <strong className="text-emerald-300 font-semibold">without disrupting QuickBooks, Yardi, or your field tools.</strong>{' '}
                 DealCycle unifies <span className="text-white font-medium">12-stage deal sourcing</span>,{' '}
-                <span className="text-white font-medium">4%/9% LIHTC, Twin &amp; HTC underwriting with Excel round-trip</span>,{' '}
-                <span className="text-white font-medium">live Census ACS, HUD QCT/DDA &amp; State QAP analysis</span>,{' '}
-                <span className="text-white font-medium">partner onboarding NDAs/SLAs with direct in-platform e-sign &amp; 10-day permit cure notices</span>,{' '}
-                <span className="text-white font-medium">bank-grade ACR &amp; lender draws</span>, and an optional{' '}
-                <span className="text-emerald-300 font-medium">Workforce &amp; CDC Impact Program</span> — for projects of any scale (10 to 5,000+ units).
+                <span className="text-white font-medium">4%/9% LIHTC, Twin &amp; HTC underwriting with Excel (.xlsx) round-trip</span>,{' '}
+                <span className="text-white font-medium">live Census ACS &amp; State QAP PDF analysis</span>,{' '}
+                <span className="text-white font-medium">direct ?sign= partner NDAs/SLAs &amp; 10-day permit cure notices</span>, and{' '}
+                <span className="text-white font-medium">bank-grade ACR &amp; lender draws</span> (10 to 5,000+ units).
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                onClick={onEnterPlatform}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
-              >
-                <span>Enter DealCycle Funnel</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setPageView('competitors')}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-sm cursor-pointer transition-colors"
-              >
-                <Scale className="w-4 h-4 text-emerald-400" />
-                <span>Compare vs. Rabbet, Northspyre &amp; Dealpath</span>
-              </button>
-              <button
-                onClick={onOpenWebinarRoom || scrollToWebinar}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
-              >
-                <Play className="w-4 h-4" />
-                <span>Watch Executive Webinar</span>
-              </button>
-              <button
-                onClick={scrollToIntake}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-slate-800 hover:border-emerald-500/40 text-slate-200 hover:text-white font-semibold text-sm cursor-pointer transition-colors"
-              >
-                <span>Submit a Property</span>
-              </button>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={onOpenWebinarRoom || scrollToWebinar}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
+                >
+                  <Play className="w-4 h-4" />
+                  <span>Watch Executive Briefing</span>
+                </button>
+                <button
+                  onClick={onEnterPlatform}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-sm cursor-pointer transition-colors"
+                >
+                  <span>Launch DealCycle</span>
+                  <ArrowRight className="w-4 h-4 text-emerald-400" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-400">
+                <button
+                  onClick={() => setPageView('competitors')}
+                  className="inline-flex items-center gap-1.5 hover:text-emerald-300 cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Compare vs. Rabbet, Northspyre &amp; Dealpath</span>
+                </button>
+                <button
+                  onClick={scrollToIntake}
+                  className="hover:text-emerald-300 cursor-pointer underline underline-offset-4"
+                >
+                  Submit a Property Opportunity →
+                </button>
+                <a
+                  href="/DealCycle_Tech_Stack_Audit_Checklist.pdf"
+                  download="DealCycle_Tech_Stack_Audit_Checklist.pdf"
+                  className="hover:text-emerald-300 underline underline-offset-4"
+                >
+                  Download 1-Page Audit Checklist (PDF)
+                </a>
+              </div>
             </div>
 
             {/* Proof Strip */}
@@ -819,7 +831,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
                     <video
-                      src="/dealcycle-pitch.mp4"
+                      src="/dealcycle-preview-60s.mp4"
                       controls
                       playsInline
                       preload="metadata"
@@ -827,15 +839,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     />
                   </div>
 
-                  {onOpenWebinarRoom && (
-                    <button
-                      type="button"
-                      onClick={onOpenWebinarRoom}
-                      className="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  <div className="flex flex-wrap gap-2">
+                    {onOpenWebinarRoom && (
+                      <button
+                        type="button"
+                        onClick={onOpenWebinarRoom}
+                        className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" /> Enter Full Executive Briefing Room →
+                      </button>
+                    )}
+                    <a
+                      href="/DealCycle_Tech_Stack_Audit_Checklist.pdf"
+                      download="DealCycle_Tech_Stack_Audit_Checklist.pdf"
+                      className="py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs inline-flex items-center justify-center"
                     >
-                      <Play className="w-3.5 h-3.5" /> Open Full-Screen 10-Slide Evergreen Webinar Room →
-                    </button>
-                  )}
+                      1-Page Audit PDF
+                    </a>
+                  </div>
 
                   <div className="space-y-2.5 text-xs pt-1">
                     {WEBINAR_CHAPTERS.map((ch, idx) => (

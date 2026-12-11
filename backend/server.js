@@ -97,8 +97,9 @@ if (fs.existsSync(publicDir)) {
 // ── ROUTES ─────────────────────────────────────
 const { protect, resolveOrganizationContext, adminOnly } = require('./middleware/auth');
 
-app.use('/api/auth',      require('./routes/auth'));
-app.use('/api/public',    require('./routes/public'));
+app.use('/api/auth',           require('./routes/auth'));
+app.use('/api/public/webinar', require('./routes/webinarPublic'));
+app.use('/api/public',         require('./routes/public'));
 app.use('/api/invitations', require('./routes/invitations'));
 app.use('/api/projects',  protect, resolveOrganizationContext, require('./routes/projects'));
 app.use('/api/tasks',     protect, resolveOrganizationContext, require('./routes/tasks'));
@@ -126,6 +127,7 @@ app.use('/api/workspace',       protect, resolveOrganizationContext, require('./
 app.use('/api/workforce',       protect, resolveOrganizationContext, require('./routes/workforce'));
 app.use('/api/automations',     protect, resolveOrganizationContext, require('./routes/automations'));
 app.use('/api/cycle',           protect, resolveOrganizationContext, require('./routes/cycleAi'));
+app.use('/api/webinar',         protect, resolveOrganizationContext, require('./routes/webinar'));
 app.use('/api/admin',           protect, resolveOrganizationContext, require('./routes/admin'));
 
 // ── HEALTH CHECK (public) ──────────────────────

@@ -620,4 +620,80 @@ export const devosApi = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+
+  // Self-Hosted Evergreen B2B Webinar Funnel & Watch-Time Segmentation
+  registerWebinar: (body: {
+    fullName: string;
+    organizationName: string;
+    email: string;
+    roleTitle?: string;
+    deploymentInterest?: string;
+    sessionStartsAt?: string;
+    watchImmediately?: boolean;
+  }) =>
+    apiFetch<{
+      registrant: any;
+      roomUrl: string;
+      replayUrl: string;
+      icsUrl: string;
+      checklistUrl: string;
+      highlightUrl: string;
+    }>('/api/public/webinar/register', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getWebinarSession: (token: string) =>
+    apiFetch<{
+      registrant: any;
+      replayExpired: boolean;
+      replaySecondsRemaining: number;
+      checklistUrl: string;
+    }>(`/api/public/webinar/session/${token}`),
+  reportWebinarProgress: (body: {
+    token: string;
+    currentSeconds: number;
+    durationSeconds: number;
+    leaving?: boolean;
+  }) =>
+    apiFetch<{ registrant: any }>('/api/public/webinar/progress', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  submitWebinarQuestion: (body: {
+    token?: string;
+    senderName?: string;
+    senderEmail?: string;
+    organization?: string;
+    videoSeconds?: number;
+    chapterLabel?: string;
+    questionText: string;
+  }) =>
+    apiFetch<{ question: any }>('/api/public/webinar/question', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  bookWebinarSandbox: (body: {
+    token?: string;
+    fullName?: string;
+    organizationName?: string;
+    email?: string;
+    deploymentInterest?: string;
+    notes?: string;
+  }) =>
+    apiFetch<{ booked: boolean; requestId: string; registrant: any }>('/api/public/webinar/book-sandbox', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getWebinarDashboard: () =>
+    apiFetch<{ summary: any; registrants: any[]; questions: any[]; emails: any[] }>('/api/webinar/dashboard'),
+  evaluateWebinarSegments: () =>
+    apiFetch<{ markedNoShow: number; queuedLeftEarly: number; dispatch: any }>('/api/webinar/evaluate-segments', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  dispatchWebinarEmails: () =>
+    apiFetch<{ checked: number; sentCount: number; skippedNoKey: boolean; resendConfigured: boolean }>(
+      '/api/webinar/dispatch-due-emails',
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
 };

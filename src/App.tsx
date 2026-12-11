@@ -24,7 +24,7 @@ import { FeedbackWidget } from './components/FeedbackWidget';
 import { PartnerSignPortal } from './components/PartnerSignPortal';
 import { HelpGuidePage } from './components/HelpGuidePage';
 import { RenderingsStudioPage } from './components/RenderingsStudioPage';
-import { EvergreenWebinarRoom } from './components/EvergreenWebinarRoom';
+import { EvergreenWebinarRoom, WebinarMode } from './components/EvergreenWebinarRoom';
 import { PublicFeatureSeoPage, PUBLIC_SEO_PAGES } from './components/PublicFeatureSeoPage';
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
@@ -93,7 +93,11 @@ export default function App() {
   const inviteTokenParam = params?.get('invite') || '';
   const hasInviteParam = Boolean(inviteTokenParam);
   const hasPublicIntakeParam = params?.get('portal') === 'intake';
-  const hasWebinarParam = Boolean(params?.get('webinar'));
+  const webinarParamRaw = (params?.get('webinar') || '').trim().toLowerCase();
+  const hasWebinarParam = Boolean(webinarParamRaw);
+  const initialWebinarMode: WebinarMode =
+    webinarParamRaw === 'replay' ? 'replay' : webinarParamRaw === 'highlight' ? 'highlight' : 'live';
+  const webinarTokenParam = (params?.get('token') || '').trim();
   const publicPageParam = (params?.get('page') || '').trim().toLowerCase();
   const initialFeaturePage = PUBLIC_SEO_PAGES[publicPageParam] ? publicPageParam : '';
   const initialComparePage = publicPageParam === 'compare';
@@ -473,10 +477,12 @@ export default function App() {
     return <PartnerSignPortal envelopeId={signEnvelopeParam} />;
   }
 
-  // PUBLIC SEO VIEW 1: Dedicated Evergreen Sales Webinar Room (?webinar=live) — 100% Google-indexable
+  // PUBLIC SEO VIEW 1: Dedicated Evergreen Sales Webinar Room (?webinar=live | replay | highlight)
   if (showWebinar) {
     return (
       <EvergreenWebinarRoom
+        mode={initialWebinarMode}
+        initialToken={webinarTokenParam}
         onBackHome={() => {
           setShowWebinar(false);
           setShowLanding(true);
