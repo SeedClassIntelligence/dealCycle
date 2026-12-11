@@ -17,8 +17,14 @@ import {
   Users,
   Calculator,
   Layers,
+  Play,
+  Volume2,
+  Square,
+  Video,
 } from 'lucide-react';
 import { PublicIntakePortal } from './PublicIntakePortal';
+import { devosApi } from '../utils/devosApi';
+import { speakCycleText, stopCycleSpeech } from '../utils/cycleAudioGuide';
 
 interface LandingPageProps {
   onEnterPlatform: () => void;
@@ -83,6 +89,57 @@ function renderCell(val: ComparisonCell, isDealCycle = false) {
   );
 }
 
+const WEBINAR_CHAPTERS = [
+  {
+    num: '01',
+    title: 'The 5-Tool Fragmentation Tax ($40k–$120k/yr)',
+    duration: '5 min',
+    bullets: [
+      'Why stitching Dealpath + Excel + DocuSign + Procore + Rabbet breaks 30-party LIHTC closings.',
+      'Pre-dev burn: $150k–$400k spent before catching QAP caps, 25% bond tests, or missing basis boosts.',
+      'Per-seat pricing kills collaboration when every deal involves 20–30 outside stakeholders.',
+    ],
+    script:
+      'Chapter 1: The 5-Tool Fragmentation Tax. Today, affordable and multifamily developers pay forty to one hundred twenty thousand dollars a year across Dealpath, Excel, DocuSign, Procore, and Rabbet, yet none of them share data. DealCycle replaces all five in one PostgreSQL 18 operating system with unlimited users.',
+  },
+  {
+    num: '02',
+    title: '15-Minute LIHTC, 9%+4% Twin & Multi-State QAP Engine',
+    duration: '10 min',
+    bullets: [
+      'Enter any U.S. address for live US Census ACS demographics, HUD QCT/DDA (130% Boost) & FEMA Flood.',
+      'Import/Export multi-sheet Excel (.xlsx) proformas and compare saved versions side-by-side.',
+      'Upload any state QAP PDF into a split-screen verification panel + auto-check Davis-Bacon & bond conflicts.',
+    ],
+    script:
+      'Chapter 2: Fifteen-minute deterministic underwriting. Drop in any US address for live Census demographics, HUD QCT and DDA basis boosts, and FEMA flood zones. Import your existing Excel workbook, split a 9 percent and 4 percent Twin deal, model 15 to 30 year cash flow with Historic Tax Credits, and verify any state QAP PDF side-by-side.',
+  },
+  {
+    num: '03',
+    title: 'Day-1 Partner Accountability, Direct ?sign= & 10-Day Cure',
+    duration: '10 min',
+    bullets: [
+      'Send Mutual NDAs, Architect/Civil MOUs (CAD/Revit IP protection) & Onboarding Packets via ?sign= links.',
+      'Partners sign in 60 seconds with zero login — SHA-256 sealed PDF certificate for both sides.',
+      'Issue 1-click 10-Day Notice to Cure straight from stalled permits + pull Outlook/Gmail threads into Messages.',
+    ],
+    script:
+      'Chapter 3: Day-one partner accountability. Stop architects and civil engineers from stalling projects for a year. Send built-in NDAs, CAD and Revit IP-protected MOUs, and onboarding packets via direct signing links with zero login required. If a permit stalls, issue a SHA-256 sealed 10-day Notice to Cure right from the Permit Tracker.',
+  },
+  {
+    num: '04',
+    title: 'Multi-Tenant SaaS vs. Private Single-Tenant Edition',
+    duration: '10 min',
+    bullets: [
+      'Multi-Tenant DealCycle (dealcycle.co): Unlimited users, soft-cost eligible per-build pricing + Founding Partner rate.',
+      'Private Single-Tenant Edition: Your own branded domain (os.yourfirm.com) and isolated PostgreSQL 18 DB.',
+      'Built-in 4-lane Zero-Data-Retention Cycle AI, Renderings Studio, Per-Tab Audio Guide & Self-Service Help.',
+    ],
+    script:
+      'Chapter 4: Two ways to deploy. Choose Multi-Tenant DealCycle with unlimited users and soft-cost-eligible pricing, or deploy a Private Single-Tenant Edition branded to your firm on your own isolated database. Book a 20-minute live deal walkthrough and bring one real address or Excel proforma to test live.',
+  },
+];
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   onEnterPlatform,
   onOpenIntakePortal,
@@ -90,6 +147,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   minUnits = null,
 }) => {
   const [pageView, setPageView] = useState<'home' | 'competitors'>('home');
+  const [webName, setWebName] = useState('');
+  const [webOrg, setWebOrg] = useState('');
+  const [webEmail, setWebEmail] = useState('');
+  const [webRole, setWebRole] = useState('Developer / Principal');
+  const [webInterest, setWebInterest] = useState('Multi-Tenant SaaS (Founding Rate)');
+  const [webSubmitting, setWebSubmitting] = useState(false);
+  const [webUnlocked, setWebUnlocked] = useState(false);
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [playingChapter, setPlayingChapter] = useState<number | null>(null);
+
+  const scrollToWebinar = () => {
+    if (pageView !== 'home') {
+      setPageView('home');
+      setTimeout(() => {
+        document.getElementById('evergreen-webinar')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    document.getElementById('evergreen-webinar')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleRegisterWebinar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!webEmail.trim()) return;
+    setWebSubmitting(true);
+    try {
+      await devosApi.submitPublicRequest({
+        requestType: 'DEMO_ACCESS',
+        organizationName: webOrg.trim() || webName.trim() || 'Webinar Attendee',
+        contactName: webName.trim() || undefined,
+        contactEmail: webEmail.trim(),
+        roleOrSegment: `${webRole} · ${webInterest}`,
+        notes: `Registered for DealCycle Evergreen Executive Briefing Webinar (${webInterest}).`,
+      });
+    } catch {
+      // Unlock briefing even if offline
+    } finally {
+      setWebSubmitting(false);
+      setWebUnlocked(true);
+    }
+  };
 
   const scrollToIntake = () => {
     if (pageView !== 'home') {
@@ -148,6 +246,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               }`}
             >
               Why DealCycle (vs. Competitors)
+            </button>
+            <button
+              onClick={scrollToWebinar}
+              className="px-3 py-1.5 rounded-lg font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer transition-colors"
+            >
+              Executive Briefing
             </button>
             <button
               onClick={scrollToIntake}
@@ -307,6 +411,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
+                onClick={scrollToWebinar}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <Play className="w-4 h-4" />
+                <span>Watch 35-Min Executive Briefing</span>
+              </button>
+              <button
                 onClick={scrollToIntake}
                 className="px-5 py-2.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer"
               >
@@ -353,6 +464,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 <Scale className="w-4 h-4 text-emerald-400" />
                 <span>Compare vs. Rabbet, Northspyre &amp; Dealpath</span>
+              </button>
+              <button
+                onClick={scrollToWebinar}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
+              >
+                <Play className="w-4 h-4" />
+                <span>Watch 35-Min Executive Briefing</span>
               </button>
               <button
                 onClick={scrollToIntake}
@@ -676,6 +794,218 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </button>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+
+          {/* EVERGREEN EXECUTIVE BRIEFING WEBINAR REGISTRATION & INTERACTIVE PLAYER */}
+          <section id="evergreen-webinar" className="border-t border-slate-800 bg-slate-900/50 py-14 px-4 sm:px-6">
+            <div className="max-w-6xl mx-auto space-y-8">
+              <div className="grid lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+                    <Video className="w-3.5 h-3.5" /> On-Demand Executive Briefing · 35 Minutes
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight leading-snug">
+                    How to Underwrite LIHTC Deals in 15 Minutes &amp; Stop Partner Stalls With One OS
+                  </h2>
+                  <p className="text-sm text-slate-300 leading-relaxed">
+                    Watch our on-demand executive briefing built for real estate principals, VPs of Development, CDCs, and Housing Authorities. See how teams replace Dealpath, fragile Excel models, DocuSign, Procore, and Rabbet — and choose between <strong className="text-white">Multi-Tenant SaaS</strong> or a <strong className="text-emerald-300">Private Single-Tenant Edition</strong> branded to your firm.
+                  </p>
+
+                  <div className="space-y-2.5 text-xs pt-1">
+                    {WEBINAR_CHAPTERS.map((ch, idx) => (
+                      <button
+                        key={ch.num}
+                        type="button"
+                        onClick={() => setActiveChapter(idx)}
+                        className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                          activeChapter === idx
+                            ? 'bg-slate-900 border-emerald-500/50 text-white'
+                            : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-emerald-400 font-bold">{ch.num}</span>
+                          <span className="font-semibold">{ch.title}</span>
+                        </div>
+                        <span className="font-mono text-[10px] text-slate-500 shrink-0">{ch.duration}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 bg-slate-900 border border-emerald-500/35 rounded-2xl p-6 space-y-5 shadow-xl">
+                  {!webUnlocked ? (
+                    <>
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                          Instant Access + Founding Partner Briefing
+                        </span>
+                        <h3 className="text-lg font-bold text-white">Register to Watch the Interactive Briefing Now</h3>
+                        <p className="text-xs text-slate-400">
+                          Unlock all 4 narrated briefing chapters immediately and reserve a 20-minute live deal walkthrough (bring 1 real site address or Excel proforma).
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleRegisterWebinar} className="space-y-3 text-xs">
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <input
+                            required
+                            value={webName}
+                            onChange={(e) => setWebName(e.target.value)}
+                            placeholder="Your Full Name"
+                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                          />
+                          <input
+                            required
+                            value={webOrg}
+                            onChange={(e) => setWebOrg(e.target.value)}
+                            placeholder="Company / Development Firm"
+                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                          />
+                        </div>
+                        <input
+                          required
+                          type="email"
+                          value={webEmail}
+                          onChange={(e) => setWebEmail(e.target.value)}
+                          placeholder="Work Email Address"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                        />
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <select
+                            value={webRole}
+                            onChange={(e) => setWebRole(e.target.value)}
+                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                          >
+                            <option>Developer / Principal</option>
+                            <option>VP of Development / Acquisitions</option>
+                            <option>Housing Authority / CDC</option>
+                            <option>Lender / Syndicator / CPA</option>
+                            <option>Architect / Civil / GC Partner</option>
+                          </select>
+                          <select
+                            value={webInterest}
+                            onChange={(e) => setWebInterest(e.target.value)}
+                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                          >
+                            <option>Multi-Tenant SaaS (Founding Rate)</option>
+                            <option>Private Single-Tenant Branded Edition</option>
+                            <option>Enterprise Portfolio + Workforce/CDC</option>
+                            <option>Evaluating Both Options</option>
+                          </select>
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={webSubmitting}
+                          className="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <Play className="w-4 h-4" />
+                          {webSubmitting ? 'Unlocking Briefing…' : 'Unlock & Watch Briefing Now'}
+                        </button>
+                      </form>
+
+                      <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+                        <span>Prefer to skip straight to the interactive chapters?</span>
+                        <button
+                          type="button"
+                          onClick={() => setWebUnlocked(true)}
+                          className="text-emerald-400 hover:text-emerald-300 font-semibold underline cursor-pointer shrink-0"
+                        >
+                          Preview Now →
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-4 text-xs">
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                        <div>
+                          <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold">
+                            Chapter {WEBINAR_CHAPTERS[activeChapter].num} of {WEBINAR_CHAPTERS.length} · Interactive Briefing
+                          </span>
+                          <h3 className="text-base font-bold text-white mt-0.5">
+                            {WEBINAR_CHAPTERS[activeChapter].title}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (playingChapter === activeChapter) {
+                              stopCycleSpeech();
+                              setPlayingChapter(null);
+                            } else {
+                              setPlayingChapter(activeChapter);
+                              speakCycleText(WEBINAR_CHAPTERS[activeChapter].script, {
+                                onEnd: () => setPlayingChapter(null),
+                              });
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-lg font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                            playingChapter === activeChapter
+                              ? 'bg-rose-500/20 border border-rose-500/40 text-rose-300'
+                              : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
+                          }`}
+                        >
+                          {playingChapter === activeChapter ? (
+                            <>
+                              <Square className="w-3 h-3" /> Stop Narration
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3.5 h-3.5" /> Play Chapter Audio
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <ul className="space-y-2.5 bg-slate-950 border border-slate-800 rounded-xl p-4 text-slate-200">
+                        {WEBINAR_CHAPTERS[activeChapter].bullets.map((b) => (
+                          <li key={b} className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                            <span className="leading-relaxed">{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={activeChapter === 0}
+                            onClick={() => {
+                              stopCycleSpeech();
+                              setPlayingChapter(null);
+                              setActiveChapter((c) => Math.max(0, c - 1));
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 disabled:opacity-40 cursor-pointer"
+                          >
+                            ← Previous
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activeChapter === WEBINAR_CHAPTERS.length - 1}
+                            onClick={() => {
+                              stopCycleSpeech();
+                              setPlayingChapter(null);
+                              setActiveChapter((c) => Math.min(WEBINAR_CHAPTERS.length - 1, c + 1));
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 disabled:opacity-40 cursor-pointer"
+                          >
+                            Next Chapter →
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={onEnterPlatform}
+                          className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          Launch Live Platform <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </section>
