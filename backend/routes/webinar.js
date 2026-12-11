@@ -227,7 +227,7 @@ async function queueSegmentedPostSequence(reg, segment) {
       [
         `Hi ${firstName},`,
         '',
-        `Last quick note — we're filling our 5 Founding Partner slots ($500/mo flat Year 1, unlimited users) and onboarding private single-tenant builds for Q1.`,
+        `Last quick note — we're filling our 5 Year-1 Founding Partner slots ($990/mo for the full Growth tier up to 5 active builds — 40% off Year 1, renewing at $1,650/mo Year 2, unlimited users; standard tiers $950 / $1,650 / $2,750; 30% off full platform for verified 501(c)(3) nonprofits) and onboarding Managed Private Single-Tenant editions ($35k setup, $25k Anchor + $2,500–$3,000/mo).`,
         '',
         `Reply "SANDBOX" if you'd like to test one of ${reg.organization_name}'s live deals this week, or reply "LATER" and I'll check back next quarter.`,
         '',

@@ -324,20 +324,20 @@ SLIDES = {
         <div class="h1">Start With a Free <span style="color:#34d399">Custom Portfolio Sandbox</span></div>
         <div class="grid2">
           <div class="card card-em">
-            <div class="mono" style="font-size:24px;color:#34d399;font-weight:700">OPTION 1 · MULTI-TENANT SAAS (DEALCYCLE.CO)</div>
-            <div class="cnum">$500 / mo</div>
-            <div class="ctitle">Founding Partner Year-1 Rate (5 Slots)</div>
-            <div class="cdesc">Normally $495–$750/mo (Pre-Dev) or $1,250/mo + $350–$500/mo per active build (soft-cost eligible). Unlimited team &amp; external partner seats, full LIHTC/QAP, E-Sign, Renderings &amp; Cycle AI included.</div>
+            <div class="mono" style="font-size:22px;color:#34d399;font-weight:700">OPTION 1 · MULTI-TENANT SAAS (DEALCYCLE.CO)</div>
+            <div class="cnum">$990 / mo</div>
+            <div class="ctitle">Founding Partner Year-1 Intro (40% Off Growth · 5 Slots)</div>
+            <div class="cdesc">Up to 5 active builds, renews at standard Yr 2. List (full platform, unlimited users, soft-cost eligible): <strong>$950/mo</strong> (1–2 builds) · <strong>$1,650/mo</strong> (3–5) · <strong>$2,750/mo</strong> (6–10) · <strong>30% off</strong> for verified 501(c)(3) nonprofits.</div>
           </div>
           <div class="card">
-            <div class="mono" style="font-size:24px;color:#38bdf8;font-weight:700">OPTION 2 · PRIVATE SINGLE-TENANT EDITION</div>
-            <div class="cnum" style="color:#38bdf8">Branded OS</div>
-            <div class="ctitle">Dedicated Instance for Your Firm</div>
-            <div class="cdesc">Your brand, your domain (os.yourfirm.com), your own isolated PostgreSQL 18 DB across all 50 states, internal-use private license ($25k–$50k setup + $1,500–$2,500/mo managed hosting &amp; updates).</div>
+            <div class="mono" style="font-size:22px;color:#38bdf8;font-weight:700">OPTION 2 · MANAGED PRIVATE SINGLE-TENANT</div>
+            <div class="cnum" style="color:#38bdf8">$2.5k–$3k/mo</div>
+            <div class="ctitle">Dedicated Branded OS (+ $35k Setup · $25k Anchor)</div>
+            <div class="cdesc">Your brand, your domain (os.yourfirm.com), isolated PostgreSQL 18 DB across all 50 states, up to 10 active builds, internal-use only (no resale / source-code buyout scoped separately).</div>
           </div>
         </div>
       </div>
-      <div class="foot"><span>Zero-Risk Step: Send 1 active Excel pro forma or address — we import &amp; walk through it free in 20 min.</span><span class="mono" style="color:#34d399">DEALCYCLE702@GMAIL.COM</span></div>
+      <div class="foot"><span>Zero-Risk Step: Send 1 active Excel pro forma or address — we import &amp; walk through it free in 20 min.</span><span class="mono" style="color:#34d399">DEVELOPMENT@DEALCYCLE.CO</span></div>
       <div class="accent-strip"></div>
     </div>
     """,

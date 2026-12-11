@@ -345,8 +345,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                   </td>
                   <td className="py-4 px-4 text-center bg-emerald-500/10 align-top">
-                    <div className="font-bold text-emerald-300">Unlimited Users</div>
-                    <div className="text-[10px] text-slate-300 mt-0.5">Per Active Build · Cycle AI Included · Request Quote</div>
+                    <div className="font-mono font-bold text-emerald-300">$950–$2,750/mo</div>
+                    <div className="text-[10px] text-slate-300 mt-0.5">Unlimited users (1–10 builds) · Yr-1 Founding $990/mo (Growth) · 30% off 501(c)(3) · Single-Tenant $35k + $2.5k–$3k/mo</div>
                   </td>
                   <td className="py-4 px-4 text-center align-top">
                     <div className="font-mono font-semibold text-slate-200">Custom Quote</div>

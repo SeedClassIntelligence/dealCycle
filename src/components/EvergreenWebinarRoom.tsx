@@ -160,7 +160,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
   const [regOrg, setRegOrg] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regRole, setRegRole] = useState('Managing Partner / Principal');
-  const [regInterest, setRegInterest] = useState('Multi-Tenant SaaS (Founding Rate $500/mo)');
+  const [regInterest, setRegInterest] = useState('Multi-Tenant SaaS (Yr-1 Founding $990/mo — 40% Off Growth)');
   const [submitting, setSubmitting] = useState(false);
   const [regError, setRegError] = useState('');
   const [copiedNotice, setCopiedNotice] = useState('');
@@ -648,10 +648,12 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   onChange={(e) => setRegInterest(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-100"
                 >
-                  <option>Multi-Tenant SaaS (Founding Rate $500/mo)</option>
-                  <option>Private Single-Tenant Branded Edition</option>
-                  <option>Enterprise Portfolio + Workforce / CDC</option>
-                  <option>Evaluating Both Options</option>
+                  <option>Multi-Tenant SaaS (Yr-1 Founding $990/mo — 40% Off Growth)</option>
+                  <option>Starter Plan (1–2 Builds · $950/mo)</option>
+                  <option>Growth / Scale Plan (3–10 Builds · $1,650–$2,750/mo)</option>
+                  <option>Managed Private Single-Tenant ($35k Setup · $2.5k–$3k/mo)</option>
+                  <option>Verified 501(c)(3) Nonprofit / CDC (30% Off Full Platform)</option>
+                  <option>Evaluating Options / 11+ Active Builds</option>
                 </select>
                 <button
                   type="submit"
@@ -1231,9 +1233,11 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                     Send us <strong className="text-white">one active Excel pro forma or U.S. site address</strong> — we’ll import it into a private sandbox and walk your team through it live in 20 minutes.
                   </p>
                   <ul className="mt-2.5 space-y-1 text-[11px] text-slate-300">
-                    <li>• <strong>Multi-Tenant SaaS:</strong> $500/mo Year-1 Founding Rate (5 slots)</li>
-                    <li>• <strong>Private Single-Tenant:</strong> Your brand, domain &amp; isolated DB</li>
-                    <li>• <strong>Unlimited Users:</strong> Zero per-seat fees · Soft-cost eligible</li>
+                    <li>• <strong>Yr-1 Founding Partner (5 slots):</strong> $990/mo Growth tier (40% off · up to 5 builds; renews $1,650/mo Yr 2)</li>
+                    <li>• <strong>Standard Multi-Tenant:</strong> $950 (1–2) · $1,650 (3–5) · $2,750/mo (6–10) · 11+ Custom</li>
+                    <li>• <strong>Verified 501(c)(3) / CDC:</strong> 30% off any full-platform tier ($0 as invited partner)</li>
+                    <li>• <strong>Managed Single-Tenant:</strong> $35k setup ($25k Anchor) + $2.5k–$3k/mo · Internal use only</li>
+                    <li>• <strong>Unlimited Users:</strong> Zero per-seat fees · Soft-cost eligible · Capped AI + BYOK</li>
                   </ul>
                 </div>
 

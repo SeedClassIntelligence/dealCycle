@@ -315,8 +315,8 @@ BRIEFING_SEGMENTS = [
         "Deployment Options & Executive Q&A",
         SLIDES / "slide_08_offer.png",
         "There are two straightforward ways to deploy DealCycle, both with unlimited users and zero geographic lock-in across all fifty states. "
-        "Option One is Multi-Tenant SaaS on dealcycle.co — priced flat monthly for Pre-Development Studio or per active build for Active Development OS so costs can sit directly inside each project's soft-cost budget. For the next five firms joining from this executive briefing, we are opening Founding Partner slots at five hundred dollars a month flat for Year One. "
-        "Option Two is our Private Single-Tenant Edition — built for established development groups, housing authorities, and syndicators who want proprietary internal infrastructure branded exclusively to their firm, on their own domain, backed by their own isolated PostgreSQL 18 database.",
+        "Option One is Multi-Tenant SaaS on dealcycle.co — giving your team and unlimited external partners the full platform, sized by active builds so costs sit cleanly inside each project's soft-cost budget. Standard plans are nine hundred fifty dollars a month for one to two active builds, sixteen hundred fifty for three to five builds, and twenty-seven fifty for six to ten — plus a thirty percent full-platform discount for verified five-oh-one-c-three nonprofits. For the next five firms joining from this briefing, our Year-One Founding Partner pilot locks the Growth tier at nine hundred ninety dollars a month — forty percent off Year One before renewing at standard rates. "
+        "Option Two is our Managed Private Single-Tenant Edition — built for established development groups, housing authorities, and syndicators who want proprietary internal infrastructure branded exclusively to their firm on their own domain with an isolated PostgreSQL 18 database — thirty-five thousand dollars setup, twenty-five thousand for founding anchor partners, plus twenty-five hundred to three thousand dollars a month for managed hosting and updates.",
         True,
     ),
     (
