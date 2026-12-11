@@ -5,8 +5,8 @@ import { BRAND } from '../config/brandConfig';
 
 // SHA-256 digest of the default private preview passcode (normalized uppercase, hyphens/spaces ignored).
 // Server-side SITE_ACCESS_PASSCODE in backend/.env takes precedence whenever API is reachable.
-const FALLBACK_PASSCODE_SHA256 = '760fdf4ebab919c4b3c44c41436d43f10294caaa36cb2d4c46c229411b4c28a7';
-export const PASSCODE_SESSION_KEY = 'dealcycle_private_passcode_unlocked';
+const FALLBACK_PASSCODE_SHA256 = '667ea899f4ec37eed324aea005498638de9dca7cbaa99a5061093743cbb5f61e';
+export const PASSCODE_SESSION_KEY = 'dealcycle_private_passcode_unlocked_849';
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);

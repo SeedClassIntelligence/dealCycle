@@ -43,7 +43,7 @@ async function notifyOwnerByEmail(record) {
 router.post('/verify-passcode', (req, res) => {
   const normalize = (s) => String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '');
   const submitted = normalize(req.body?.passcode);
-  const expected = normalize(process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-702');
+  const expected = normalize(process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-849');
   if (!submitted) {
     return res.status(400).json({ valid: false, error: 'Please enter an access passcode.' });
   }
