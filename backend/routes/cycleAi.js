@@ -4,6 +4,7 @@
 // ══════════════════════════════════════════════════════════════
 const express = require('express');
 const router = express.Router();
+const { resolveEffectiveVisibility } = require('../middleware/visibility');
 const {
   LANES,
   CURATED_MODELS,
@@ -120,10 +121,28 @@ router.post('/chat', async (req, res, next) => {
       dailyUsage,
     });
 
+    const visPolicy = await resolveEffectiveVisibility(
+      req.organizationId,
+      req.authorization?.roleId,
+      req.user?.email
+    );
+    const lockedTopics = [];
+    if (!visPolicy.isAdmin && visPolicy.fieldLocks) {
+      if (!visPolicy.fieldLocks.canViewAcquisitionPrice) lockedTopics.push('acquisition/land purchase price');
+      if (!visPolicy.fieldLocks.canViewDeveloperFee) lockedTopics.push('developer fees and sponsor equity waterfalls');
+      if (!visPolicy.fieldLocks.canViewProFormaGap) lockedTopics.push('internal LIHTC pro forma assumptions and funding gaps');
+      if (!visPolicy.fieldLocks.canViewBudgetsAndCOs) lockedTopics.push('project budgets, ACR lines, and change order dollars');
+      if (!visPolicy.fieldLocks.canViewOtherContracts) lockedTopics.push('other vendors or partners contract values');
+      if (!visPolicy.fieldLocks.canViewWorkforceCaseNotes) lockedTopics.push('CHW/resident workforce privacy case notes');
+    }
+
     const systemPrompt = [
       'You are Cycle, the built-in Real Estate Development AI Operating System assistant inside DealCycle (dealcycle.co).',
       'Answer concisely, accurately, and directly using the live PostgreSQL workspace context provided below.',
       'Never invent numbers not present in the context; flag missing items clearly.',
+      lockedTopics.length > 0
+        ? `ROLE VISIBILITY FIREWALL (${visPolicy.roleName}): You MUST NOT disclose, estimate, or summarize: ${lockedTopics.join(', ')}. If asked, explain politely that access is restricted by the organization's Developer Admin.`
+        : '',
       contextSnapshot ? `\nLIVE WORKSPACE CONTEXT:\n${String(contextSnapshot).slice(0, 12000)}` : '',
     ]
       .filter(Boolean)

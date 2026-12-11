@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Building2, ArrowLeft, LogIn, ArrowRightCircle, Copy } from 'lucide-react';
+import { Building2, ArrowLeft, LogIn, ArrowRightCircle, Copy, Lock } from 'lucide-react';
 import { initialDeals } from './data/mockDeals';
 import { mockOrganizations } from './data/mockRelationships';
 import { Deal, DealStage, OrganizationRecord } from './types';
@@ -29,6 +29,7 @@ import { PublicFeatureSeoPage, PUBLIC_SEO_PAGES } from './components/PublicFeatu
 import { AuthGate } from './components/AuthGate';
 import { PrivateAccessGate, PASSCODE_SESSION_KEY } from './components/PrivateAccessGate';
 import { BRAND } from './config/brandConfig';
+import type { EffectiveVisibilityPolicy } from './config/roleVisibility';
 import { calculateTotalUses } from './utils/underwritingCalculators';
 import { loadTenantCriteria, saveTenantCriteria, TenantCriteria } from './utils/tenantCriteria';
 import {
@@ -126,6 +127,9 @@ export default function App() {
     }
   });
   const [authUser, setAuthUser] = useState<DevosUser | null>(() => getStoredUser());
+  const [myVisibility, setMyVisibility] = useState<EffectiveVisibilityPolicy | null>(null);
+  const [previewVisibility, setPreviewVisibility] = useState<EffectiveVisibilityPolicy | null>(null);
+  const activeVisibility = previewVisibility || myVisibility;
   const [activeView, setActiveViewState] = useState<ActiveView>(hasInviteParam ? 'feasibility' : 'funnel');
   const [viewHistory, setViewHistory] = useState<ActiveView[]>([]);
   const [isNewDealModalOpen, setIsNewDealModalOpen] = useState(false);
@@ -136,6 +140,27 @@ export default function App() {
     !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !hasWebinarParam && !initialFeaturePage && !getStoredToken()
   );
   const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // Hydrate server-side Developer-controlled role visibility policy for the signed-in user
+  useEffect(() => {
+    if (!getStoredToken()) {
+      setMyVisibility(null);
+      return;
+    }
+    devosApi
+      .getMyVisibility()
+      .then((res) => {
+        if (res?.policy) setMyVisibility(res.policy);
+      })
+      .catch(() => {});
+  }, [authUser]);
+
+  const isViewBlockedByPolicy = Boolean(
+    activeVisibility &&
+      !activeVisibility.isAdmin &&
+      !(previewVisibility && activeView === 'admin_team') &&
+      !activeVisibility.visibleViews.includes(activeView)
+  );
 
   // Keep <link rel="canonical"> matched to the active public SEO route so Google indexes each page separately
   useEffect(() => {
@@ -625,6 +650,9 @@ export default function App() {
         onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
         user={effectiveUser}
         onSignOut={handleSignOut}
+        visibilityPolicy={activeVisibility}
+        isPreviewingRole={Boolean(previewVisibility)}
+        onExitPreviewRole={() => setPreviewVisibility(null)}
       />
 
       <main className="flex-1 lg:pl-60 w-full">
@@ -639,7 +667,35 @@ export default function App() {
           )}
 
           <WorkspaceErrorBoundary onReset={() => { setSelectedDealId(null); navigateTo('pipeline'); }}>
-            {selectedDeal ? (
+            {isViewBlockedByPolicy && activeVisibility ? (
+              <div className="max-w-lg mx-auto my-16 bg-slate-900 border border-amber-500/40 rounded-2xl p-8 text-center space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center mx-auto">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <h2 className="text-lg font-bold text-white">Restricted by Role Visibility Policy</h2>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  This section is currently hidden for the <strong className="text-white">{activeVisibility.roleName}</strong> role by the organization’s Developer Admin. Direct API requests to this module are also blocked (<code className="text-amber-300">403 Forbidden</code>).
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo((activeVisibility.visibleViews[0] as ActiveView) || 'help_guide')}
+                    className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold cursor-pointer"
+                  >
+                    Go to Allowed Workspace
+                  </button>
+                  {previewVisibility && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewVisibility(null)}
+                      className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold cursor-pointer"
+                    >
+                      Exit Role Preview
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : selectedDeal ? (
               <div className="space-y-4">
                 {/* Bridge Bar: Execution Quick-Links + Graduate Pre-Dev Deal -> Active Execution Project */}
                 <div className="bg-slate-900 border border-emerald-500/30 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -755,6 +811,8 @@ export default function App() {
                 refreshNonce={refreshNonce}
                 onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
                 onNavigate={navigateTo}
+                previewRoleId={previewVisibility?.roleId || null}
+                onStartPreviewRole={setPreviewVisibility}
               />
             )}
           </WorkspaceErrorBoundary>

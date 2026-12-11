@@ -40,27 +40,30 @@ type ComparisonCell = 'full' | 'partial' | 'none';
 const COMPETITOR_ROWS: {
   capability: string;
   dealcycle: ComparisonCell;
+  jetbuild: ComparisonCell;
   rabbet: ComparisonCell;
   northspyre: ComparisonCell;
   dealpath: ComparisonCell;
   procore: ComparisonCell;
 }[] = [
-  { capability: '12-Stage Pre-Development Pipeline & Public Intake', dealcycle: 'full', rabbet: 'none', northspyre: 'partial', dealpath: 'full', procore: 'none' },
-  { capability: '4%/9% LIHTC Pencil Test, 9%+4% Twin, 25% Bond & HTC §50(c)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: '15–30 Yr Cash Flow, Income Avg (≤60%), PBVs & Delay Carry Sim', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Excel (.xlsx) Pro Forma Round-Trip & Side-by-Side Version Diff', dealcycle: 'full', rabbet: 'none', northspyre: 'partial', dealpath: 'partial', procore: 'none' },
-  { capability: 'Live US Census ACS, HUD QCT/DDA, FEMA Flood & Lease-Up Model', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'partial', procore: 'none' },
-  { capability: 'Upload-Any-State QAP PDF Reviewer & Multi-Funding Conflict Engine', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Partner Onboarding Pack (NDA, Architect/Civil MOU & CAD-IP SLA)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
-  { capability: 'Direct In-Platform Partner E-Sign (?sign= Link, SHA-256 Sealed)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
-  { capability: 'Contract-Gated SOW Board & Municipal Permit 10-Day Notice to Cure', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
-  { capability: 'Internal SOW Channels + External Email Capture (.eml Import & BCC-to-Deal)', dealcycle: 'full', rabbet: 'partial', northspyre: 'none', dealpath: 'partial', procore: 'partial' },
-  { capability: 'Live ACR Budget, Duplicate-Invoice Guard & QuickBooks/Yardi Export', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
-  { capability: 'Lender Draw Packaging & Hard Lien Waiver Compliance Gates', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'partial' },
-  { capability: 'Side-by-Side Document Reviewer & 9-Bucket Revision Vault', dealcycle: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'partial', procore: 'full' },
-  { capability: 'Built-In Cycle AI (4-Lane ZDR + Vision) & Per-Tab Audio Guide', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'partial', procore: 'partial' },
-  { capability: 'Optional Workforce, CDC & CHW Impact Module (3-Record Privacy)', dealcycle: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
-  { capability: 'Two-Tier Multi-Tenant Admin + Custom Org Templates & Webhooks', dealcycle: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'full', procore: 'full' },
+  { capability: '12-Stage Pre-Development Pipeline & Public Intake', dealcycle: 'full', jetbuild: 'partial', rabbet: 'none', northspyre: 'partial', dealpath: 'full', procore: 'none' },
+  { capability: '4%/9% LIHTC Pencil Test, 9%+4% Twin, 25% Bond & HTC §50(c)', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: '15–30 Yr Cash Flow, Income Avg (≤60%), PBVs & Delay Carry Sim', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Excel (.xlsx) Pro Forma Round-Trip & Side-by-Side Version Diff', dealcycle: 'full', jetbuild: 'partial', rabbet: 'none', northspyre: 'partial', dealpath: 'partial', procore: 'none' },
+  { capability: 'Live US Census ACS, HUD QCT/DDA, FEMA Flood & Lease-Up Model', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'partial', procore: 'none' },
+  { capability: 'Upload-Any-State QAP PDF Reviewer & Multi-Funding Conflict Engine', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Partner Onboarding Pack (NDA, Architect/Civil MOU & CAD-IP SLA)', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Direct In-Platform Partner E-Sign (?sign= Link, SHA-256 Sealed)', dealcycle: 'full', jetbuild: 'partial', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Contract-Gated SOW Board & Municipal Permit 10-Day Notice to Cure', dealcycle: 'full', jetbuild: 'partial', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'partial' },
+  { capability: 'Field Controls (RFIs, Submittals, Daily Logs, Punch & Schedule)', dealcycle: 'full', jetbuild: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'full' },
+  { capability: 'Developer-Controlled Role Visibility & Financial Hiding (UI + API)', dealcycle: 'full', jetbuild: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'full', procore: 'full' },
+  { capability: 'Internal SOW Channels + External Email Capture (.eml / BCC-to-Deal)', dealcycle: 'full', jetbuild: 'full', rabbet: 'partial', northspyre: 'none', dealpath: 'partial', procore: 'partial' },
+  { capability: 'Live ACR Budget, Duplicate-Invoice Guard & QuickBooks/Yardi Export', dealcycle: 'full', jetbuild: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'full' },
+  { capability: 'Dedicated Lender / Syndicator Draw Desk & Hard Lien Waiver Gates', dealcycle: 'full', jetbuild: 'partial', rabbet: 'full', northspyre: 'full', dealpath: 'none', procore: 'partial' },
+  { capability: 'Side-by-Side Document Reviewer & 9-Bucket Revision Vault', dealcycle: 'full', jetbuild: 'full', rabbet: 'full', northspyre: 'full', dealpath: 'partial', procore: 'full' },
+  { capability: 'Built-In AI Assistant (Strict ZDR + Vision) & Per-Tab Audio Guide', dealcycle: 'full', jetbuild: 'full', rabbet: 'partial', northspyre: 'partial', dealpath: 'partial', procore: 'partial' },
+  { capability: 'Nonprofit CDC, HUD Section 3 Workforce & CHW Privacy Firewall', dealcycle: 'full', jetbuild: 'none', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
+  { capability: 'Multi-Tenant SaaS OR Private Single-Tenant Branded Ownership', dealcycle: 'full', jetbuild: 'full', rabbet: 'none', northspyre: 'none', dealpath: 'none', procore: 'none' },
 ];
 
 function renderCell(val: ComparisonCell, isDealCycle = false) {
@@ -315,6 +318,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <tr className="border-b border-slate-800 bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400">
                   <th className="py-4 px-5 min-w-[260px]">Enterprise Development Capability</th>
                   <th className="py-4 px-4 text-center text-emerald-400 font-bold bg-emerald-500/5">DealCycle</th>
+                  <th className="py-4 px-4 text-center">JET.Build</th>
                   <th className="py-4 px-4 text-center">Rabbet</th>
                   <th className="py-4 px-4 text-center">Northspyre</th>
                   <th className="py-4 px-4 text-center">Dealpath</th>
@@ -326,6 +330,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <tr key={row.capability} className="hover:bg-slate-950/40">
                     <td className="py-3.5 px-5 font-medium text-slate-200">{row.capability}</td>
                     <td className="py-3.5 px-4 text-center bg-emerald-500/5">{renderCell(row.dealcycle, true)}</td>
+                    <td className="py-3.5 px-4 text-center">{renderCell(row.jetbuild)}</td>
                     <td className="py-3.5 px-4 text-center">{renderCell(row.rabbet)}</td>
                     <td className="py-3.5 px-4 text-center">{renderCell(row.northspyre)}</td>
                     <td className="py-3.5 px-4 text-center">{renderCell(row.dealpath)}</td>
@@ -342,6 +347,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <td className="py-4 px-4 text-center bg-emerald-500/10 align-top">
                     <div className="font-bold text-emerald-300">Unlimited Users</div>
                     <div className="text-[10px] text-slate-300 mt-0.5">Per Active Build · Cycle AI Included · Request Quote</div>
+                  </td>
+                  <td className="py-4 px-4 text-center align-top">
+                    <div className="font-mono font-semibold text-slate-200">Custom Quote</div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">flat annual / active projects; unlimited users (Runway sep.)</div>
                   </td>
                   <td className="py-4 px-4 text-center align-top">
                     <div className="font-mono font-semibold text-slate-200">$375–$840/mo</div>
@@ -365,8 +374,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Where Each Competitor Stops */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
             {[
+              {
+                name: 'vs. JET.Build',
+                stops: 'Strong general-purpose construction OS (unlimited users, flat project pricing, Jenny AI, AI takeoff, 360° Orbit & Runway ownership), but uses custom-scoped DocuSign/accounting integrations and has no LIHTC/QAP underwriting, no dedicated lender draw desk, and no Nonprofit CDC / Section 3 workforce suite.',
+                win: 'DealCycle adds full upstream LIHTC, QAP, Census/QCT, zero-login ?sign= legal SLAs, 10-day permit cure, AND the CDC/Section 3 workforce firewall.',
+              },
               {
                 name: 'vs. Rabbet',
                 stops: 'Strong on construction draws & lender compliance, but has zero pre-dev pipeline, zero LIHTC/QAP underwriting, zero partner NDA/SLA onboarding, and zero permit correction workflows.',

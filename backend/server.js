@@ -96,39 +96,42 @@ if (fs.existsSync(publicDir)) {
 
 // ── ROUTES ─────────────────────────────────────
 const { protect, resolveOrganizationContext, adminOnly } = require('./middleware/auth');
+const { requireModuleVisible } = require('./middleware/visibility');
 
 app.use('/api/auth',           require('./routes/auth'));
 app.use('/api/public/webinar', require('./routes/webinarPublic'));
 app.use('/api/public',         require('./routes/public'));
-app.use('/api/invitations', require('./routes/invitations'));
-app.use('/api/projects',  protect, resolveOrganizationContext, require('./routes/projects'));
-app.use('/api/tasks',     protect, resolveOrganizationContext, require('./routes/tasks'));
-app.use('/api/contracts', protect, resolveOrganizationContext, require('./routes/contracts'));
-app.use('/api/permits',   protect, resolveOrganizationContext, require('./routes/permits'));
-app.use('/api/capital',   protect, resolveOrganizationContext, require('./routes/capital'));
-app.use('/api/messages',  protect, resolveOrganizationContext, require('./routes/messages'));
-app.use('/api/documents', protect, resolveOrganizationContext, require('./routes/documents'));
-app.use('/api/alerts',    protect, resolveOrganizationContext, require('./routes/alerts'));
-app.use('/api/team',      protect, resolveOrganizationContext, require('./routes/team'));
-app.use('/api/audit',         protect, resolveOrganizationContext, require('./routes/audit'));
-app.use('/api/governance',    protect, resolveOrganizationContext, require('./routes/governance'));
-app.use('/api/relationships', protect, resolveOrganizationContext, require('./routes/relationships'));
-app.use('/api/properties',    protect, resolveOrganizationContext, require('./routes/properties'));
-app.use('/api/opportunities', protect, resolveOrganizationContext, require('./routes/opportunities'));
-app.use('/api/agreements',    protect, resolveOrganizationContext, require('./routes/agreements'));
-app.use('/api/underwriting',    protect, resolveOrganizationContext, require('./routes/underwriting'));
-app.use('/api/market-qap',      protect, resolveOrganizationContext, require('./routes/marketQap'));
-app.use('/api/obligations',     protect, resolveOrganizationContext, require('./routes/obligations'));
-app.use('/api/decisions',       protect, resolveOrganizationContext, require('./routes/decisions'));
-app.use('/api/documents-vault', protect, resolveOrganizationContext, require('./routes/documentsVault'));
-app.use('/api/intake',          protect, resolveOrganizationContext, require('./routes/intake'));
-app.use('/api/finance',         protect, resolveOrganizationContext, require('./routes/finance'));
-app.use('/api/workspace',       protect, resolveOrganizationContext, require('./routes/workspace'));
-app.use('/api/workforce',       protect, resolveOrganizationContext, require('./routes/workforce'));
-app.use('/api/automations',     protect, resolveOrganizationContext, require('./routes/automations'));
-app.use('/api/cycle',           protect, resolveOrganizationContext, require('./routes/cycleAi'));
-app.use('/api/webinar',         protect, resolveOrganizationContext, require('./routes/webinar'));
-app.use('/api/admin',           protect, resolveOrganizationContext, require('./routes/admin'));
+app.use('/api/invitations',    require('./routes/invitations'));
+app.use('/api/visibility',     protect, resolveOrganizationContext, require('./routes/visibility'));
+app.use('/api/projects',       protect, resolveOrganizationContext, require('./routes/projects'));
+app.use('/api/tasks',          protect, resolveOrganizationContext, requireModuleVisible('exec_tasks'), require('./routes/tasks'));
+app.use('/api/field-ops',      protect, resolveOrganizationContext, requireModuleVisible('exec_tasks'), require('./routes/fieldOps'));
+app.use('/api/contracts',      protect, resolveOrganizationContext, requireModuleVisible('exec_contracts'), require('./routes/contracts'));
+app.use('/api/permits',        protect, resolveOrganizationContext, requireModuleVisible('exec_permits'), require('./routes/permits'));
+app.use('/api/capital',        protect, resolveOrganizationContext, requireModuleVisible(['exec_capital', 'lender_desk']), require('./routes/capital'));
+app.use('/api/messages',       protect, resolveOrganizationContext, requireModuleVisible('exec_messages'), require('./routes/messages'));
+app.use('/api/documents',      protect, resolveOrganizationContext, requireModuleVisible('exec_documents'), require('./routes/documents'));
+app.use('/api/alerts',         protect, resolveOrganizationContext, requireModuleVisible('exec_alerts'), require('./routes/alerts'));
+app.use('/api/team',           protect, resolveOrganizationContext, require('./routes/team'));
+app.use('/api/audit',          protect, resolveOrganizationContext, require('./routes/audit'));
+app.use('/api/governance',     protect, resolveOrganizationContext, require('./routes/governance'));
+app.use('/api/relationships',  protect, resolveOrganizationContext, requireModuleVisible('relationships'), require('./routes/relationships'));
+app.use('/api/properties',     protect, resolveOrganizationContext, require('./routes/properties'));
+app.use('/api/opportunities',  protect, resolveOrganizationContext, requireModuleVisible(['pipeline', 'feasibility']), require('./routes/opportunities'));
+app.use('/api/agreements',     protect, resolveOrganizationContext, requireModuleVisible('exec_contracts'), require('./routes/agreements'));
+app.use('/api/underwriting',   protect, resolveOrganizationContext, requireModuleVisible(['feasibility', 'lender_desk']), require('./routes/underwriting'));
+app.use('/api/market-qap',     protect, resolveOrganizationContext, requireModuleVisible('market_qap'), require('./routes/marketQap'));
+app.use('/api/obligations',    protect, resolveOrganizationContext, requireModuleVisible('exec_contracts'), require('./routes/obligations'));
+app.use('/api/decisions',      protect, resolveOrganizationContext, require('./routes/decisions'));
+app.use('/api/documents-vault',protect, resolveOrganizationContext, requireModuleVisible('exec_documents'), require('./routes/documentsVault'));
+app.use('/api/intake',         protect, resolveOrganizationContext, require('./routes/intake'));
+app.use('/api/finance',        protect, resolveOrganizationContext, requireModuleVisible(['exec_capital', 'lender_desk']), require('./routes/finance'));
+app.use('/api/workspace',      protect, resolveOrganizationContext, require('./routes/workspace'));
+app.use('/api/workforce',      protect, resolveOrganizationContext, requireModuleVisible('exec_workforce'), require('./routes/workforce'));
+app.use('/api/automations',    protect, resolveOrganizationContext, requireModuleVisible('automations'), require('./routes/automations'));
+app.use('/api/cycle',          protect, resolveOrganizationContext, require('./routes/cycleAi'));
+app.use('/api/webinar',        protect, resolveOrganizationContext, require('./routes/webinar'));
+app.use('/api/admin',          protect, resolveOrganizationContext, require('./routes/admin'));
 
 // ── HEALTH CHECK (public) ──────────────────────
 app.get('/health', (req, res) => {

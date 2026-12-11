@@ -27,6 +27,7 @@ import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
 import { FeasibilityDeepAnalytics } from './FeasibilityDeepAnalytics';
 import { MarketQapIntelligencePage } from './MarketQapIntelligencePage';
 import { ActiveView } from './Navigation';
+import { EffectiveVisibilityPolicy } from '../config/roleVisibility';
 import { InfoTooltip } from './InfoTooltip';
 import {
   devosApi,
@@ -84,6 +85,8 @@ interface LiveBackendWorkspaceProps {
   refreshNonce?: number;
   onOpenNewDealModal?: () => void;
   onNavigate: (view: ActiveView) => void;
+  previewRoleId?: string | null;
+  onStartPreviewRole?: (policy: EffectiveVisibilityPolicy | null) => void;
 }
 
 export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
@@ -93,6 +96,8 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
   refreshNonce = 0,
   onOpenNewDealModal,
   onNavigate,
+  previewRoleId,
+  onStartPreviewRole,
 }) => {
   const [user, setUserState] = useState<DevosUser | null>(() => propUser || getStoredUser());
   const setUser = (u: DevosUser | null) => {
@@ -994,6 +999,8 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
       {(page === 'admin_team' || page === 'admin_super') && (
         <AdminPage
           page={page === 'admin_team' ? 'team' : 'super'}
+          previewRoleId={previewRoleId}
+          onStartPreviewRole={onStartPreviewRole}
           onStatus={(msg) => setStatusMsg(msg)}
           onError={(msg) => setErrorMsg(msg)}
         />

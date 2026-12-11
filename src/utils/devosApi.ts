@@ -714,4 +714,62 @@ export const devosApi = {
       '/api/webinar/dispatch-due-emails',
       { method: 'POST', body: JSON.stringify({}) }
     ),
+
+  // Developer-Controlled 8-Role & Partner Visibility Matrix
+  getMyVisibility: () => apiFetch<{ policy: any }>('/api/visibility/me'),
+  getVisibilityMatrix: () => apiFetch<{ roles: any[]; overrides: any[] }>('/api/visibility/matrix'),
+  updateRoleVisibility: (roleId: string, body: { visibleViews: string[]; fieldLocks: Record<string, boolean> }) => {
+    const rid = encodeURIComponent(roleId);
+    return apiFetch<{ role: any }>(`/api/visibility/role/${rid}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+  resetRoleVisibility: (roleId: string) => {
+    const rid = encodeURIComponent(roleId);
+    return apiFetch<{ role: any }>(`/api/visibility/role/${rid}/reset`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  saveMemberVisibilityOverride: (body: {
+    memberEmail: string;
+    displayRoleId: string | null;
+    visibleViews: string[] | null;
+    fieldLocks: Record<string, boolean> | null;
+    projectScope: string[] | null;
+    notes?: string | null;
+  }) =>
+    apiFetch<{ override: any }>('/api/visibility/member', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  deleteMemberVisibilityOverride: (email: string) => {
+    const em = encodeURIComponent(email);
+    return apiFetch<{ deleted: boolean; memberEmail: string }>(`/api/visibility/member/${em}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Construction Field Controls (RFIs, Submittals, Daily Logs, Punch, Milestones) + CSV Importer
+  listFieldItems: (projectId: string) => apiFetch<{ items: any[] }>(`/api/field-ops/project/${projectId}`),
+  createFieldItem: (projectId: string, body: Record<string, any>) =>
+    apiFetch<{ item: any }>(`/api/field-ops/project/${projectId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateFieldItem: (id: string, body: Record<string, any>) =>
+    apiFetch<{ item: any }>(`/api/field-ops/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteFieldItem: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/field-ops/${id}`, {
+      method: 'DELETE',
+    }),
+  importFieldCsv: (projectId: string, body: { target: 'tasks' | 'field_items'; rows: any[] }) =>
+    apiFetch<{ imported: number; target: string }>(`/api/field-ops/project/${projectId}/import-csv`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };

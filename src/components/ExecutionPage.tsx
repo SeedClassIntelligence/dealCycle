@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { devosApi, DevosUser } from '../utils/devosApi';
 import { ProjectFinancePanel } from './ProjectFinancePanel';
+import { FieldOpsPanel } from './FieldOpsPanel';
 import { ActiveView } from './Navigation';
 import { BRAND } from '../config/brandConfig';
 
@@ -98,6 +99,7 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
   const [disciplineFilter, setDisciplineFilter] = useState('ALL');
   const [partnerFilter, setPartnerFilter] = useState('ALL');
   const [contractFilter, setContractFilter] = useState('ALL');
+  const [tasksSubMode, setTasksSubMode] = useState<'board' | 'field' | 'schedule'>('board');
   const [showAddTask, setShowAddTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDiscipline, setNewTaskDiscipline] = useState('arch');
@@ -758,6 +760,42 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
 
     return (
       <div className="space-y-4">
+        {/* Compact Mode Switcher: Contract-Gated SOW Board | RFIs, Submittals, Daily Logs & Punch | Milestone Schedule */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'board', label: `SOW Task Board (${tasks.length})` },
+              { id: 'field', label: 'RFIs · Submittals · Daily Logs · Punch' },
+              { id: 'schedule', label: 'Milestone Schedule' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTasksSubMode(tab.id as any)}
+                className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer border transition-colors ${
+                  tasksSubMode === tab.id
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {tasksSubMode !== 'board' && <ProjectPicker />}
+        </div>
+
+        {tasksSubMode !== 'board' ? (
+          <FieldOpsPanel
+            projectId={selectedProjectId}
+            mode={tasksSubMode}
+            tasks={tasks}
+            onTasksImported={() => loadData(selectedProjectId)}
+            onStatus={onStatus}
+            onError={onError}
+          />
+        ) : (
+          <>
         {/* Exact Toolbar: Title + 3 Filter Dropdowns + Add Task */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
           <span className="font-bold text-white text-sm mr-2">SOW Task Board</span>
@@ -1016,6 +1054,8 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
               </div>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     );

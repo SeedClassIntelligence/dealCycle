@@ -3,14 +3,24 @@ import { UserPlus, Copy } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { WorkspaceSetupPanel } from './WorkspaceSetupPanel';
 import { AdminWebinarFunnelPanel } from './AdminWebinarFunnelPanel';
+import { RoleVisibilityMatrixPanel } from './RoleVisibilityMatrixPanel';
+import { EffectiveVisibilityPolicy, INVITE_ROLE_OPTIONS } from '../config/roleVisibility';
 
 interface Props {
   page: 'team' | 'super';
+  previewRoleId?: string | null;
+  onStartPreviewRole?: (policy: EffectiveVisibilityPolicy | null) => void;
   onStatus: (msg: string) => void;
   onError: (msg: string) => void;
 }
 
-export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
+export const AdminPage: React.FC<Props> = ({
+  page,
+  previewRoleId = null,
+  onStartPreviewRole,
+  onStatus,
+  onError,
+}) => {
   const [team, setTeam] = useState<any[]>([]);
   const [invitations, setInvitations] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
@@ -20,6 +30,7 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('developer');
   const [latestLink, setLatestLink] = useState('');
+  const [editingMember, setEditingMember] = useState<{ name: string; email: string; role: string } | null>(null);
 
   // Agnostic BYO-AI Connector (Plug in any LLM provider + per-page AI routing)
   const [aiConfig, setAiConfig] = useState(() => {
@@ -183,9 +194,11 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
                 onChange={(e) => setInviteRole(e.target.value)}
                 className="sm:col-span-4 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
               >
-                <option value="developer">Developer / Project Manager</option>
-                <option value="org-admin">Principal / Account Admin</option>
-                <option value="viewer">External Partner / Read-Only</option>
+                {INVITE_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <button type="submit" className="sm:col-span-3 py-2 px-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold rounded-lg cursor-pointer">
                 Generate Invite Link
@@ -235,8 +248,14 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <button onClick={() => onStatus(`Editing permissions for ${m.name}.`)} className="px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[10px] cursor-pointer">
-                      Edit
+                    <button
+                      onClick={() => {
+                        setEditingMember({ name: m.name, email: m.email || '', role: m.role || 'developer' });
+                        onStatus(`Opened visibility & role controls for ${m.name} below.`);
+                      }}
+                      className="px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-emerald-500/35 text-emerald-300 font-semibold text-[10px] cursor-pointer"
+                    >
+                      Edit Access
                     </button>
                   </td>
                 </tr>
@@ -244,6 +263,18 @@ export const AdminPage: React.FC<Props> = ({ page, onStatus, onError }) => {
             </tbody>
           </table>
         </div>
+
+        {/* Developer-Controlled 8-Role & Partner Visibility Matrix */}
+        <RoleVisibilityMatrixPanel
+          projects={projects}
+          editingMember={editingMember}
+          onCloseMemberEditor={() => setEditingMember(null)}
+          previewRoleId={previewRoleId}
+          onStartPreviewRole={(pol) => onStartPreviewRole?.(pol)}
+          onMemberRoleChanged={loadData}
+          onStatus={onStatus}
+          onError={onError}
+        />
 
         {invitations.length > 0 && (
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">

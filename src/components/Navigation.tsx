@@ -28,11 +28,13 @@ import {
   Globe,
   HelpCircle,
   Camera,
+  Eye,
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
 import { CycleAudioBar } from './CycleAudioBar';
 import { BRAND } from '../config/brandConfig';
+import type { EffectiveVisibilityPolicy } from '../config/roleVisibility';
 
 export type ActiveView =
   | 'funnel'
@@ -66,6 +68,9 @@ interface NavigationProps {
   onOpenNewDealModal: () => void;
   user: DevosUser | null;
   onSignOut: () => void;
+  visibilityPolicy?: EffectiveVisibilityPolicy | null;
+  isPreviewingRole?: boolean;
+  onExitPreviewRole?: () => void;
 }
 
 const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string }> = {
@@ -199,6 +204,9 @@ export const Navigation: React.FC<NavigationProps> = ({
   onOpenNewDealModal,
   user,
   onSignOut,
+  visibilityPolicy = null,
+  isPreviewingRole = false,
+  onExitPreviewRole,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -207,8 +215,14 @@ export const Navigation: React.FC<NavigationProps> = ({
     setMobileMenuOpen(false);
   };
 
-  // Master Admin (God View) is disabled in Single-Tenant private client editions (prevents org resale/creation)
-  const canViewMasterAdmin = !BRAND.singleTenant;
+  const isRestrictedRole = Boolean(visibilityPolicy && !visibilityPolicy.isAdmin);
+  const canSeeView = (id: ActiveView) => {
+    if (!isRestrictedRole) return true;
+    return Boolean(visibilityPolicy?.visibleViews.includes(id));
+  };
+
+  // Master Admin (God View) is disabled in Single-Tenant private client editions and restricted roles
+  const canViewMasterAdmin = !BRAND.singleTenant && !isRestrictedRole;
 
   const navGroups: {
     heading: string;
@@ -307,9 +321,12 @@ export const Navigation: React.FC<NavigationProps> = ({
         </button>
       </div>
 
-      {/* Unified Single-Lifecycle Navigation */}
+      {/* Unified Single-Lifecycle Navigation (filtered by Developer role visibility policy) */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-        {navGroups.map((group) => (
+        {navGroups
+          .map((group) => ({ ...group, items: group.items.filter((i) => canSeeView(i.id)) }))
+          .filter((group) => group.items.length > 0)
+          .map((group) => (
           <div key={group.heading} className="space-y-0.5">
             <div className="px-2.5 pb-1 flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -446,15 +463,41 @@ export const Navigation: React.FC<NavigationProps> = ({
               <HelpCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span className="hidden sm:inline">Help</span>
             </button>
-            <button
-              onClick={onOpenNewDealModal}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
-            >
-            <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>New Deal</span>
-            </button>
+            {canSeeView('pipeline') && (
+              <button
+                onClick={onOpenNewDealModal}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-md shadow-sm transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
+              >
+                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>New Deal</span>
+              </button>
+            )}
           </div>
         </div>
+        {isPreviewingRole && visibilityPolicy && (
+          <div className="bg-amber-400/15 border-t border-amber-400/40 px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200">
+            <span className="flex items-center gap-1.5 font-medium">
+              <Eye className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              Previewing as <strong className="text-white">{visibilityPolicy.roleName}</strong> — restricted tabs &amp; locked financials are hidden.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleNavClick('admin_team')}
+                className="px-2 py-0.5 rounded bg-slate-900 border border-amber-400/40 text-amber-200 hover:text-white font-semibold cursor-pointer"
+              >
+                Role Matrix
+              </button>
+              <button
+                type="button"
+                onClick={() => onExitPreviewRole?.()}
+                className="px-2.5 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold cursor-pointer"
+              >
+                Exit Preview
+              </button>
+            </div>
+          </div>
+        )}
       </header>
     </>
   );
