@@ -712,6 +712,8 @@ export const devosApi = {
     organizationName?: string;
     email?: string;
     deploymentInterest?: string;
+    sandboxFocus?: string;
+    preferredWindow?: string;
     notes?: string;
   }) =>
     apiFetch<{ booked: boolean; requestId: string; registrant: any }>('/api/public/webinar/book-sandbox', {

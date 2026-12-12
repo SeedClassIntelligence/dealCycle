@@ -65,7 +65,7 @@ async function sendResendEmail(to, subject, text) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.FEEDBACK_FROM_EMAIL || 'DealCycle Briefing <onboarding@resend.dev>',
+        from: process.env.FEEDBACK_FROM_EMAIL || 'DealCycle <development@dealcycle.co>',
         to: [to],
         subject,
         text,
@@ -176,6 +176,20 @@ async function queueSegmentedPostSequence(reg, segment) {
   const now = new Date();
   const day = (d) => new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
 
+  let auditLine = '';
+  try {
+    const aRes = await query(
+      'SELECT gap_count, risk_tier, primary_bottleneck, pipeline_size FROM webinar_pre_audits WHERE registrant_id = $1 LIMIT 1',
+      [reg.id]
+    );
+    const a = aRes.rows[0];
+    if (a && a.primary_bottleneck) {
+      auditLine = `Based on your pre-audit (${a.gap_count ?? 0}/15 blind spots · ${a.pipeline_size || 'active pipeline'} · #1 focus: ${a.primary_bottleneck}), we can tailor your sandbox specifically around eliminating that drag first.`;
+    }
+  } catch {
+    // ignore optional personalization lookup
+  }
+
   if (segment === 'WATCHED_75_PLUS') {
     await queueEmail(
       reg.id,
@@ -187,6 +201,7 @@ async function queueSegmentedPostSequence(reg, segment) {
         `Hi ${firstName},`,
         '',
         `Thanks for staying through the full DealCycle Executive Briefing (${Math.round(Number(reg.max_watch_pct || 0))}% watched).`,
+        ...(auditLine ? ['', auditLine] : []),
         '',
         `Since you saw how our live underwriting, ACR draw gates, and ?sign= partner SLAs connect without replacing QuickBooks or Yardi, here's the fastest zero-risk next step:`,
         '',
@@ -246,6 +261,7 @@ async function queueSegmentedPostSequence(reg, segment) {
         `Hi ${firstName},`,
         '',
         `Totally get it — development schedules get pulled in ten directions. Since you caught part of the briefing, here's the condensed 9-minute highlight reel covering all 3 live workflows back-to-back:`,
+        ...(auditLine ? ['', auditLine] : []),
         '',
         `• Watch the 9-Min Live UI Highlight Reel: ${HIGHLIGHT_URL}`,
         `• Or jump right back into the full 48-Hr Replay: ${replayUrl}`,
@@ -273,6 +289,23 @@ async function queueSegmentedPostSequence(reg, segment) {
         `— Darnell`,
       ].join('\n'),
       day(3)
+    );
+    await queueEmail(
+      reg.id,
+      reg.email,
+      'POST_LEFT_EARLY',
+      'post_early_day5_sandbox',
+      `Skip the video — test 1 active ${reg.organization_name} deal free`,
+      [
+        `Hi ${firstName},`,
+        '',
+        `Quick closing note — if you don't have 20 minutes for a video, skip it completely.`,
+        '',
+        `Reply to ${OWNER_EMAIL} with ONE active street address or Excel (.xlsx) pro forma, and I'll load it into a private DealCycle sandbox for ${reg.organization_name} so your team can inspect your own numbers live (zero cost, strict Zero-Data-Retention AI).`,
+        '',
+        `— Darnell · DealCycle (dealcycle.co)`,
+      ].join('\n'),
+      day(5)
     );
   } else if (segment === 'NO_SHOW') {
     await queueEmail(
@@ -318,6 +351,23 @@ async function queueSegmentedPostSequence(reg, segment) {
         `— Darnell · ${OWNER_EMAIL}`,
       ].join('\n'),
       day(1.5)
+    );
+    await queueEmail(
+      reg.id,
+      reg.email,
+      'POST_NO_SHOW',
+      'post_noshow_day4_sandbox',
+      `Still want to run 1 live ${reg.organization_name} site through DealCycle?`,
+      [
+        `Hi ${firstName},`,
+        '',
+        `Schedules move fast in development — if you missed the replay window, you can still grab the 9-minute real-UI highlight reel anytime here: ${HIGHLIGHT_URL}`,
+        '',
+        `Or reply "SANDBOX" with one active property address or Excel pro forma and we'll screen it live in a private sandbox at zero cost.`,
+        '',
+        `— Darnell · ${OWNER_EMAIL}`,
+      ].join('\n'),
+      day(4)
     );
   }
 

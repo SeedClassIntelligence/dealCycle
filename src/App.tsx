@@ -135,6 +135,7 @@ export default function App() {
   const [isNewDealModalOpen, setIsNewDealModalOpen] = useState(false);
   const [showPublicIntake, setShowPublicIntake] = useState(hasPublicIntakeParam);
   const [showWebinar, setShowWebinar] = useState(hasWebinarParam);
+  const [webinarToken, setWebinarToken] = useState(webinarTokenParam);
   const [publicFeatureSlug, setPublicFeatureSlug] = useState(initialFeaturePage);
   const [showLanding, setShowLanding] = useState(
     !BRAND.singleTenant && !hasInviteParam && !hasPublicIntakeParam && !hasWebinarParam && !initialFeaturePage && !getStoredToken()
@@ -507,7 +508,7 @@ export default function App() {
     return (
       <EvergreenWebinarRoom
         mode={initialWebinarMode}
-        initialToken={webinarTokenParam}
+        initialToken={webinarToken}
         onBackHome={() => {
           setShowWebinar(false);
           setShowLanding(true);
@@ -607,7 +608,8 @@ export default function App() {
           setShowLanding(false);
           setShowPublicIntake(true);
         }}
-        onOpenWebinarRoom={() => {
+        onOpenWebinarRoom={(newToken?: string) => {
+          if (newToken) setWebinarToken(newToken);
           setShowLanding(false);
           setShowWebinar(true);
         }}

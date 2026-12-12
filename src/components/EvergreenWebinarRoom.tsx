@@ -21,6 +21,9 @@ import {
   ClipboardCheck,
   Check,
   Target,
+  Mail,
+  Zap,
+  PauseCircle,
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { BRAND } from '../config/brandConfig';
@@ -106,6 +109,24 @@ function fmtCountdownHms(totalSec: number): string {
   return `${String(m).padStart(2, '0')}m ${String(r).padStart(2, '0')}s`;
 }
 
+function formatExecutiveStatus(segment?: string, pct?: number): string {
+  if (segment === 'BOOKED_SANDBOX') return 'Sandbox Booked';
+  if (segment === 'WATCHED_75_PLUS' || (pct ?? 0) >= 75) return 'Briefing Offer Unlocked';
+  return 'Briefing Active';
+}
+
+const SANDBOX_FOCUS_OPTIONS = [
+  'Import 1 Excel (.xlsx) Pro Forma',
+  'Screen 1 Live U.S. Site Address',
+  'Private Single-Tenant Architecture Review',
+] as const;
+
+const PREFERRED_WINDOW_OPTIONS = [
+  'This Week (Morning)',
+  'This Week (Afternoon)',
+  'Next Week',
+] as const;
+
 export const EvergreenWebinarRoom: React.FC<Props> = ({
   mode: initialMode = 'live',
   initialToken = '',
@@ -168,17 +189,23 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
 
   // Video player & watch-time tracking
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const sandboxCardRef = useRef<HTMLDivElement | null>(null);
   const [currentSec, setCurrentSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(chaptersManifest.totalDurationSeconds || 900);
+  const [durationSec, setDurationSec] = useState(chaptersManifest.totalDurationSeconds || 1372);
   const [maxPct, setMaxPct] = useState(0);
+  const [isPausedRecovery, setIsPausedRecovery] = useState(false);
   const lastReportedRef = useRef(0);
 
   // Q&A + Sandbox booking
   const [openQaIdx, setOpenQaIdx] = useState<number | null>(0);
   const [qaText, setQaText] = useState('');
   const [qaSent, setQaSent] = useState(false);
+  const [sandboxFocus, setSandboxFocus] = useState<string>(SANDBOX_FOCUS_OPTIONS[0]);
+  const [preferredWindow, setPreferredWindow] = useState<string>(PREFERRED_WINDOW_OPTIONS[0]);
   const [bookingNotes, setBookingNotes] = useState('');
   const [bookingSent, setBookingSent] = useState(false);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingRefId, setBookingRefId] = useState('');
 
   const chapters = chaptersManifest.chapters;
 
@@ -349,14 +376,26 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
     setAuditTools((prev) => (prev.includes(tool) ? prev.filter((x) => x !== tool) : [...prev, tool]));
   };
 
-  const handleCompleteAudit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const togglePillarAllGaps = (pillarId: string) => {
+    const ids = AUDIT_CHECK_ITEMS.filter((i) => i.pillar === pillarId).map((i) => i.id);
+    setAuditGaps((prev) => {
+      const allChecked = ids.every((id) => prev.includes(id));
+      const next = allChecked
+        ? prev.filter((id) => !ids.includes(id))
+        : Array.from(new Set([...prev, ...ids]));
+      if (next.length > 0) setConfirmZeroGaps(false);
+      return next;
+    });
+    if (auditError) setAuditError('');
+  };
+
+  const submitAuditInternal = async (allowFastPass = false) => {
     if (!auditBottleneck) {
       setAuditError('Please select your #1 bottleneck so we can tailor your briefing entry.');
       return;
     }
-    if (auditGaps.length === 0 && !confirmZeroGaps) {
-      setAuditError('Check at least one gap below, or confirm that all 15 safeguards are already automated.');
+    if (!allowFastPass && auditGaps.length === 0 && !confirmZeroGaps) {
+      setAuditError('Check at least one gap below, use Fast-Pass, or confirm all 15 safeguards are already automated.');
       return;
     }
     setAuditSubmitting(true);
@@ -404,6 +443,11 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
     }
   };
 
+  const handleCompleteAudit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitAuditInternal(false);
+  };
+
   const handleSubmitQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qaText.trim()) return;
@@ -427,23 +471,36 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
 
   const handleBookSandbox = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    setBookingSubmitting(true);
     try {
       const res = await devosApi.bookWebinarSandbox({
         token: token || undefined,
         fullName: registrant?.full_name || regName || 'Executive Prospect',
         organizationName: registrant?.organization_name || regOrg || 'Development Firm',
         email: registrant?.email || regEmail || 'prospect@dealcycle.co',
-        deploymentInterest: registrant?.deployment_interest || regInterest,
+        deploymentInterest: regInterest || registrant?.deployment_interest,
+        sandboxFocus,
+        preferredWindow,
         notes: bookingNotes.trim() || undefined,
       });
       if (res?.registrant) setRegistrant(res.registrant);
+      if (res?.requestId) setBookingRefId(res.requestId);
     } catch {
       // ignore
+    } finally {
+      setBookingSubmitting(false);
+      setBookingSent(true);
     }
-    setBookingSent(true);
+  };
+
+  const scrollToSandboxBooking = () => {
+    sandboxCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const liveAuditTier = classifyAuditRiskTier(auditGaps.length);
+  const estHoursLow = Math.max(4, auditGaps.length * 3);
+  const estHoursHigh = Math.max(8, auditGaps.length * 5);
+  const estAnnualCarryExposure = auditGaps.length >= 9 ? '$250k–$600k+' : auditGaps.length >= 4 ? '$100k–$300k' : '$40k–$100k';
   const completedAuditTier = completedAudit ? classifyAuditRiskTier(Number(completedAudit.gap_count || 0)) : null;
   const recommendedChapter = useMemo(() => {
     const key = completedAudit?.recommended_chapter_key;
@@ -453,7 +510,18 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
 
   const jitSecsLeft = Math.max(0, Math.floor((jitTarget.getTime() - nowMs) / 1000));
   const jitLabel = jitTarget.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const offerUnlocked = maxPct >= 65 || viewMode === 'highlight';
+  const offerUnlocked = currentSec >= 1067 || maxPct >= 75 || viewMode === 'highlight';
+  const inOfferZone = currentSec >= 1154 || maxPct >= 84;
+  const inMidDropoffZone = viewMode !== 'highlight' && currentSec >= 788 && currentSec < 1067;
+
+  const prepMailtoHref = useMemo(() => {
+    const org = registrant?.organization_name || regOrg || 'Our Firm';
+    const subj = encodeURIComponent(`DealCycle Sandbox Prep (${bookingRefId || 'Priority'}) — ${org}`);
+    const body = encodeURIComponent(
+      `Hi Darnell,\n\nWe just requested a Free 20-Min Deal Migration Sandbox for ${org}.\n\n• Focus: ${sandboxFocus}\n• Preferred Window: ${preferredWindow}\n• Deployment Track: ${regInterest}\n\nAttached is one active Excel (.xlsx) pro forma (or property address below) to load into our private sandbox:\n\nSite / Deal Name: \nTwo times that work this week:\n1. \n2. \n`
+    );
+    return `mailto:${BRAND.supportEmail}?subject=${subj}&body=${body}`;
+  }, [registrant, regOrg, bookingRefId, sandboxFocus, preferredWindow, regInterest]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -491,9 +559,9 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
             </a>
             <button
               onClick={onEnterPlatform}
-              className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-medium cursor-pointer"
             >
-              Launch Platform →
+              Member Sign-In
             </button>
           </div>
         </div>
@@ -516,9 +584,29 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               </h1>
 
               <p className="text-sm text-slate-300 leading-relaxed">
-                Built for Managing Partners, VPs of Development, Directors of Acquisitions, and Development Managers. See how to replace disconnected Excel models, email chains, DocuSign folders, and static lender reports with one unified PostgreSQL 18 operating system —{' '}
+                Built for Managing Partners, VPs of Development, Acquisitions Directors, and Nonprofit CDCs. See how to replace disconnected Excel models, email chains, DocuSign folders, and static lender reports with one unified PostgreSQL 18 operating system —{' '}
                 <strong className="text-emerald-300">without disrupting QuickBooks, Yardi, or your existing field tools.</strong>
               </p>
+
+              {/* 4-Metric Executive Proof Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                  <div className="font-mono font-bold text-emerald-400">22:53 HD</div>
+                  <div className="text-slate-400">Live UI · Zero Slides</div>
+                </div>
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                  <div className="font-mono font-bold text-white">4% / 9% / Twin</div>
+                  <div className="text-slate-400">Dual-Panel QAP Checks</div>
+                </div>
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                  <div className="font-mono font-bold text-emerald-400">$0 / Seat</div>
+                  <div className="text-slate-400">Unlimited Partners</div>
+                </div>
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                  <div className="font-mono font-bold text-white">Free Import</div>
+                  <div className="text-slate-400">1 Active Excel Deal</div>
+                </div>
+              </div>
 
               {/* 60-Second Narrated Real-UI Platform Preview Clip */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
@@ -640,21 +728,11 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   <option>Managing Partner / Principal</option>
                   <option>VP of Development</option>
                   <option>Director of Acquisitions / Underwriting</option>
+                  <option>Nonprofit / CDC Executive Director</option>
+                  <option>Housing Authority / Workforce Partner</option>
                   <option>Development / Project Manager</option>
                   <option>CFO / Controller / Asset Manager</option>
                   <option>Lender / Syndicator / CPA</option>
-                </select>
-                <select
-                  value={regInterest}
-                  onChange={(e) => setRegInterest(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-100"
-                >
-                  <option>Multi-Tenant SaaS (Yr-1 Founding $990/mo — 40% Off Growth)</option>
-                  <option>Starter Plan (1–2 Builds · $950/mo)</option>
-                  <option>Growth / Scale Plan (3–10 Builds · $1,650–$2,750/mo)</option>
-                  <option>Managed Private Single-Tenant ($35k Setup · $2.5k–$3k/mo)</option>
-                  <option>Verified 501(c)(3) Nonprofit / CDC (30% Off Full Platform)</option>
-                  <option>Evaluating Options / 11+ Active Builds</option>
                 </select>
                 <button
                   type="submit"
@@ -662,8 +740,11 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   className="w-full py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" />
-                  {submitting ? 'Reserving Your Seat…' : 'Continue to Quick Pre-Audit →'}
+                  {submitting ? 'Reserving Your Seat…' : 'Unlock Briefing & Get My Risk Score →'}
                 </button>
+                <div className="text-[10px] text-center text-slate-500">
+                  Zero sales pressure · No credit card · Includes free 1-deal Excel migration offer at the end
+                </div>
               </form>
 
               <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
@@ -779,7 +860,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               </p>
             </div>
 
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-w-[215px] text-center space-y-1.5 shrink-0">
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-w-[235px] text-center space-y-1.5 shrink-0">
               <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Live Exposure Score</div>
               <div className="text-3xl font-extrabold font-mono text-white">
                 {auditGaps.length} <span className="text-base text-slate-500">/ 15</span>
@@ -787,6 +868,12 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold ${liveAuditTier.badgeClass}`}>
                 {liveAuditTier.label}
               </span>
+              {auditGaps.length > 0 && (
+                <div className="pt-1.5 mt-1 border-t border-slate-800 text-[10px] font-mono text-slate-300 space-y-0.5">
+                  <div>Est. Drag: <strong className="text-amber-300">~{estHoursLow}–{estHoursHigh} hrs/mo</strong></div>
+                  <div>Carry Exposure: <strong className="text-rose-300">{estAnnualCarryExposure}/yr</strong></div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -880,11 +967,29 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               </div>
             </div>
 
+            {/* Fast-Pass Bar for Time-Crunched Executives once #1 Bottleneck is selected */}
+            {auditBottleneck && (
+              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-emerald-200">
+                  <strong className="text-white">#1 Focus locked:</strong> {auditBottleneck} — check your blind spots below for a full score, or jump right in now.
+                </span>
+                <button
+                  type="button"
+                  disabled={auditSubmitting}
+                  onClick={() => submitAuditInternal(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Zap className="w-3.5 h-3.5" /> Fast-Pass Straight to Briefing →
+                </button>
+              </div>
+            )}
+
             {/* Part B: 15 Blind-Spot Checks across the 3 PDF Pillars */}
             <div className="space-y-4">
               {AUDIT_PILLARS.map((pillar) => {
                 const items = AUDIT_CHECK_ITEMS.filter((i) => i.pillar === pillar.id);
                 const pillarHits = items.filter((i) => auditGaps.includes(i.id)).length;
+                const allSelected = pillarHits === items.length;
                 return (
                   <div key={pillar.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
                     <div className="px-5 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -894,11 +999,20 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                         </div>
                         <div className="text-[11px] text-slate-400">{pillar.subtitle}</div>
                       </div>
-                      <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 font-bold">
-                        {pillarHits} / 5 checked
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => togglePillarAllGaps(pillar.id)}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+                        >
+                          {allSelected ? 'Clear Pillar' : 'Flag All 5'}
+                        </button>
+                        <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 font-bold">
+                          {pillarHits} / 5 checked
+                        </span>
+                      </div>
                     </div>
-                    <div className="divide-y divide-slate-800/80">
+                    <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-slate-800/70">
                       {items.map((item) => {
                         const checked = auditGaps.includes(item.id);
                         return (
@@ -906,27 +1020,27 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                             key={item.id}
                             type="button"
                             onClick={() => toggleAuditGap(item.id)}
-                            className={`w-full px-5 py-3 text-left flex items-start gap-3 text-xs cursor-pointer transition-colors ${
-                              checked ? 'bg-rose-500/10 hover:bg-rose-500/15' : 'hover:bg-slate-800/40'
+                            className={`w-full px-4 py-3 text-left flex items-start gap-2.5 text-xs cursor-pointer transition-colors ${
+                              checked ? 'bg-rose-950/50 hover:bg-rose-950/70' : 'bg-slate-900 hover:bg-slate-800/70'
                             }`}
                           >
                             <span
-                              className={`w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                              className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
                                 checked
                                   ? 'bg-rose-500 border-rose-400 text-white'
                                   : 'bg-slate-950 border-slate-600'
                               }`}
                             >
-                              {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                              {checked && <Check className="w-3 h-3 stroke-[3]" />}
                             </span>
                             <div className="flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-bold text-white">{item.title}</span>
-                                <span className="text-[10px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/25 px-1.5 py-0.2 rounded">
-                                  Risk: {item.riskTag}
+                                <span className="text-[10px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/25 px-1.5 rounded">
+                                  {item.riskTag}
                                 </span>
                               </div>
-                              <p className="text-slate-300 leading-relaxed">{item.prompt}</p>
+                              <p className="text-[11px] text-slate-300 leading-snug">{item.prompt}</p>
                             </div>
                           </button>
                         );
@@ -1004,7 +1118,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
               </span>
               {registrant && (
                 <span className="text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded">
-                  {registrant.organization_name} · {Math.round(maxPct)}% watched ({registrant.segment})
+                  {registrant.organization_name} · {Math.round(maxPct)}% watched · {formatExecutiveStatus(registrant.segment, maxPct)}
                 </span>
               )}
             </div>
@@ -1095,8 +1209,12 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                   autoPlay
                   playsInline
                   preload="metadata"
+                  onPlay={() => setIsPausedRecovery(false)}
                   onTimeUpdate={handleTimeUpdate}
                   onPause={() => {
+                    if (videoRef.current && (videoRef.current.currentTime || 0) >= 30 && !videoRef.current.ended) {
+                      setIsPausedRecovery(true);
+                    }
                     if (token && viewMode !== 'highlight' && videoRef.current) {
                       devosApi
                         .reportWebinarProgress({
@@ -1111,6 +1229,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                     }
                   }}
                   onEnded={() => {
+                    setIsPausedRecovery(false);
                     setMaxPct(100);
                     if (token && viewMode !== 'highlight') {
                       devosApi
@@ -1138,6 +1257,79 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                     <span className="font-mono text-[11px] text-slate-400">
                       {fmtMmSs(currentSec)} / {fmtMmSs(durationSec)} · Neural Audio (Kokoro-82M)
                     </span>
+                  </div>
+                )}
+
+                {/* Live Chapter-Synced Retention Checkpoint & 19:14–22:53 Offer Takeover Bar */}
+                {viewMode !== 'highlight' && (
+                  inOfferZone ? (
+                    <div className="px-4 py-3 bg-emerald-500/15 border-t border-emerald-500/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2 text-emerald-100">
+                        <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>
+                          <strong className="text-white">Offer Unlocked:</strong> Free 1-Deal Excel Migration Sandbox + 5 Year-1 Founding Partner Slots (<strong className="text-emerald-300">$990/mo Growth · 40% off</strong>).
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={scrollToSandboxBooking}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
+                      >
+                        {bookingSent ? '✓ Sandbox Reserved' : 'Claim Free Excel Import →'}
+                      </button>
+                    </div>
+                  ) : inMidDropoffZone ? (
+                    <div className="px-4 py-2.5 bg-amber-500/10 border-t border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-amber-100">
+                        <strong className="text-white">Up next at 17:47:</strong> Exact ROI math + the Free 1-Deal Excel Import &amp; Founding Partner offer (19:14).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleSeekChapter(1067)}
+                        className="px-3 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 font-bold text-[11px] shrink-0 cursor-pointer"
+                      >
+                        Skip Ahead to ROI &amp; Offer (17:47) →
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="px-4 py-2 bg-slate-900/90 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <span>
+                        Tip: Stay through <strong className="text-slate-200">19:14</strong> to unlock your Founding Partner slot, or click any timestamped chapter below.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={scrollToSandboxBooking}
+                        className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer"
+                      >
+                        Ready to test 1 real deal now? →
+                      </button>
+                    </div>
+                  )
+                )}
+
+                {/* Pause-State Drop-Off Recovery Bar */}
+                {isPausedRecovery && !bookingSent && viewMode !== 'highlight' && (
+                  <div className="px-4 py-2.5 bg-sky-500/10 border-t border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-sky-100 flex items-center gap-2">
+                      <PauseCircle className="w-4 h-4 text-sky-400 shrink-0" />
+                      <span>Pulled into a call? Save your spot or skip straight to a live test of your own deal.</span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('highlight')}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 hover:text-white font-semibold cursor-pointer"
+                      >
+                        9-Min Reel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={scrollToSandboxBooking}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold cursor-pointer"
+                      >
+                        Book Free Excel Import
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1207,6 +1399,7 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
             <div className="lg:col-span-4 space-y-4 text-xs lg:sticky lg:top-20">
               {/* Custom Portfolio Sandbox / Free Excel Migration CTA */}
               <div
+                ref={sandboxCardRef}
                 className={`rounded-2xl p-5 space-y-4 border transition-all ${
                   offerUnlocked
                     ? 'bg-slate-900 border-emerald-400 shadow-xl shadow-emerald-950/60'
@@ -1243,27 +1436,101 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                 </div>
 
                 {bookingSent ? (
-                  <div className="bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3.5 text-emerald-200 space-y-1">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Custom Sandbox Requested!
+                  <div className="bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-4 text-emerald-100 space-y-3">
+                    <div className="font-bold flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Custom Sandbox Reserved!
+                      </span>
+                      {bookingRefId && (
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/70 border border-emerald-500/30 text-emerald-300">
+                          {bookingRefId}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[11px]">
-                      Your request is logged at priority status. Darnell (<span className="font-mono">{BRAND.supportEmail}</span>) will reach out with your 20-min live migration link.
+                    <p className="text-[11px] text-emerald-200/90 leading-relaxed">
+                      Logged at priority status ({sandboxFocus} · {preferredWindow}). Want us to pre-load your deal before we meet? Send 1 <code className="text-white">.xlsx</code> pro forma or site address directly to{' '}
+                      <span className="font-mono text-white">{BRAND.supportEmail}</span> now:
                     </p>
+                    <a
+                      href={prepMailtoHref}
+                      className="w-full py-2.5 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5"
+                    >
+                      <Mail className="w-3.5 h-3.5" /> Email Your Excel Pro Forma / Site Address Now →
+                    </a>
                   </div>
                 ) : (
-                  <form onSubmit={handleBookSandbox} className="space-y-2.5">
+                  <form onSubmit={handleBookSandbox} className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                        1. What should we load free?
+                      </div>
+                      <div className="space-y-1">
+                        {SANDBOX_FOCUS_OPTIONS.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => setSandboxFocus(opt)}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                              sandboxFocus === opt
+                                ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {sandboxFocus === opt ? '✓ ' : '○ '}
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                        2. Preferred 20-Min Window
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {PREFERRED_WINDOW_OPTIONS.map((win) => (
+                          <button
+                            key={win}
+                            type="button"
+                            onClick={() => setPreferredWindow(win)}
+                            className={`px-2 py-1.5 rounded-lg border text-[10px] font-semibold cursor-pointer transition-colors ${
+                              preferredWindow === win
+                                ? 'bg-sky-500/20 border-sky-400 text-sky-100'
+                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {win.replace('This Week ', '').replace('(', '').replace(')', '')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <select
+                      value={regInterest}
+                      onChange={(e) => setRegInterest(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[11px] text-slate-200"
+                    >
+                      <option>Multi-Tenant SaaS (Yr-1 Founding $990/mo — 40% Off Growth)</option>
+                      <option>Starter Plan (1–2 Builds · $950/mo)</option>
+                      <option>Growth / Scale Plan (3–10 Builds · $1,650–$2,750/mo)</option>
+                      <option>Verified 501(c)(3) Nonprofit / CDC (30% Off Full Platform)</option>
+                      <option>Managed Private Single-Tenant ($35k Setup · $2.5k–$3k/mo)</option>
+                      <option>Evaluating Options / 11+ Active Builds</option>
+                    </select>
+
                     <input
                       value={bookingNotes}
                       onChange={(e) => setBookingNotes(e.target.value)}
-                      placeholder="Optional: site city/state or 'Private Single-Tenant'"
+                      placeholder="Optional: city/state, deal size, or QAP round"
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
                     />
                     <button
                       type="submit"
-                      className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      disabled={bookingSubmitting}
+                      className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
-                      <ShieldCheck className="w-4 h-4" /> Book Free Deal Migration Sandbox
+                      <ShieldCheck className="w-4 h-4" />
+                      {bookingSubmitting ? 'Reserving Sandbox…' : 'Book Free Deal Migration Sandbox'}
                     </button>
                   </form>
                 )}
@@ -1279,9 +1546,9 @@ export const EvergreenWebinarRoom: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={onEnterPlatform}
-                  className="w-full py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  Enter Live Platform (Passcode) <ArrowRight className="w-3.5 h-3.5" />
+                  Existing Member Sign-In <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 

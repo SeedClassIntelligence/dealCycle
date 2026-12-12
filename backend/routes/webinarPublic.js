@@ -369,35 +369,108 @@ router.post('/question', async (req, res, next) => {
 
 router.post('/book-sandbox', async (req, res, next) => {
   try {
-    const { token, fullName, organizationName, email, deploymentInterest, notes } = req.body || {};
+    const {
+      token,
+      fullName,
+      organizationName,
+      email,
+      deploymentInterest,
+      sandboxFocus,
+      preferredWindow,
+      notes,
+    } = req.body || {};
     let reg = null;
+    let audit = null;
     if (token) {
       const r = await query(
         `UPDATE webinar_registrants
-         SET segment = 'BOOKED_SANDBOX', sandbox_booked_at = NOW()
+         SET segment = 'BOOKED_SANDBOX',
+             sandbox_booked_at = NOW(),
+             deployment_interest = COALESCE(NULLIF($2, ''), deployment_interest)
          WHERE id = $1 RETURNING *`,
-        [token]
+        [token, deploymentInterest ? String(deploymentInterest).trim() : '']
       );
       if (r.rows.length > 0) reg = r.rows[0];
+
+      // Stop any stale automated no-show / left-early / last-call emails once booked
+      await query(
+        `UPDATE webinar_email_queue
+         SET status = 'CANCELLED', error_text = 'Cancelled automatically after sandbox booking'
+         WHERE registrant_id = $1 AND status = 'PENDING'`,
+        [token]
+      ).catch(() => {});
+
+      const aRes = await query(
+        'SELECT gap_count, risk_tier, primary_bottleneck, pipeline_size FROM webinar_pre_audits WHERE registrant_id = $1 LIMIT 1',
+        [token]
+      ).catch(() => ({ rows: [] }));
+      audit = aRes.rows[0] || null;
     }
     const name = String(fullName || reg?.full_name || 'Executive Prospect').trim();
     const org = String(organizationName || reg?.organization_name || name).trim();
     const mail = String(email || reg?.email || 'prospect@dealcycle.co').trim().toLowerCase();
     const interest = String(deploymentInterest || reg?.deployment_interest || 'Custom Portfolio Sandbox + Free Excel Deal Import').trim();
+    const focus = String(sandboxFocus || 'Import 1 Active Excel (.xlsx) Pro Forma').trim();
+    const windowPref = String(preferredWindow || 'This Week').trim();
+    const auditContext = audit
+      ? `Pre-Audit: ${audit.gap_count ?? 0}/15 (${audit.risk_tier}) · Pipeline: ${audit.pipeline_size || 'N/A'} · #1 Focus: ${audit.primary_bottleneck || 'N/A'}`
+      : 'Pre-Audit: not submitted';
+
+    const combinedNotes = [
+      `Sandbox Focus: ${focus}`,
+      `Preferred Window: ${windowPref}`,
+      auditContext,
+      notes ? `Prospect Notes: ${String(notes).trim()}` : `Booked from Evergreen Webinar (${Math.round(Number(reg?.max_watch_pct || 0))}% watched).`,
+    ].join(' | ');
 
     const reqId = `req_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
     await query(
       `INSERT INTO public_intake_requests (
          id, request_type, organization_name, contact_name, contact_email, role_or_segment, notes, status
        ) VALUES ($1,'ENTERPRISE_QUOTE',$2,$3,$4,$5,$6,'NEW')`,
-      [reqId, org, name, mail, `SANDBOX BOOKED · ${interest}`, notes ? String(notes).trim() : `Requested 1-on-1 Custom Portfolio Sandbox & Free Active Excel Deal Import from Evergreen Webinar (${Math.round(Number(reg?.max_watch_pct || 0))}% watched).`]
+      [reqId, org, name, mail, `SANDBOX BOOKED · ${interest}`, combinedNotes]
     );
 
     await sendResendEmail(
       OWNER_EMAIL,
       `[HOT LEAD — Webinar Sandbox Booked] ${org} (${name})`,
-      `Name: ${name}\nFirm: ${org}\nEmail: ${mail}\nDeployment Interest: ${interest}\nWatch %: ${reg?.max_watch_pct ?? 0}%\nNotes: ${notes || 'Requested 1-on-1 Deal Migration Demo (free active Excel deal import).'}`
+      [
+        `Name: ${name}`,
+        `Firm: ${org}`,
+        `Email: ${mail}`,
+        `Deployment Interest: ${interest}`,
+        `Sandbox Focus: ${focus}`,
+        `Preferred Window: ${windowPref}`,
+        `Watch %: ${reg?.max_watch_pct ?? 0}%`,
+        auditContext,
+        `Confirmation ID: ${reqId}`,
+        `Notes: ${notes || '(none provided)'}`,
+      ].join('\n')
     );
+
+    if (mail && mail.includes('@') && mail !== 'prospect@dealcycle.co') {
+      const firstName = name.split(/\s+/)[0] || 'there';
+      await sendResendEmail(
+        mail,
+        `Confirmed: Free 20-Min Deal Migration Sandbox for ${org} (${reqId})`,
+        [
+          `Hi ${firstName},`,
+          '',
+          `Your 1-on-1 DealCycle Deal Migration Sandbox request is confirmed (${reqId}).`,
+          '',
+          `• Session Focus: ${focus}`,
+          `• Preferred Window: ${windowPref}`,
+          `• Deployment Track: ${interest}`,
+          '',
+          `FASTEST WAY TO PREP (Takes 30 Seconds):`,
+          `Reply directly to this email (${OWNER_EMAIL}) with ONE active Excel (.xlsx) pro forma OR a U.S. street address you want us to screen, plus two time slots that fit your calendar. We will pre-load your private sandbox before our 20-minute walkthrough — zero cost, zero AI training on your deal data.`,
+          '',
+          `Printable 1-Page Audit Checklist PDF: ${CHECKLIST_URL}`,
+          '',
+          `— Darnell · DealCycle (dealcycle.co)`,
+        ].join('\n')
+      );
+    }
 
     res.status(201).json({ booked: true, requestId: reqId, registrant: reg });
   } catch (err) {

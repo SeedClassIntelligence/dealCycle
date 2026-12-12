@@ -30,7 +30,7 @@ interface LandingPageProps {
   initialView?: 'home' | 'competitors';
   onEnterPlatform: () => void;
   onOpenIntakePortal: () => void;
-  onOpenWebinarRoom?: () => void;
+  onOpenWebinarRoom?: (token?: string) => void;
   onSubmitOpportunity?: (submissionData: any) => void;
   minUnits?: number | null;
 }
@@ -157,8 +157,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [webName, setWebName] = useState('');
   const [webOrg, setWebOrg] = useState('');
   const [webEmail, setWebEmail] = useState('');
-  const [webRole, setWebRole] = useState('Developer / Principal');
-  const [webInterest, setWebInterest] = useState('Multi-Tenant SaaS (Founding Rate)');
+  const [webRole, setWebRole] = useState('Managing Partner / Principal');
   const [webSubmitting, setWebSubmitting] = useState(false);
   const [webUnlocked, setWebUnlocked] = useState(false);
   const [activeChapter, setActiveChapter] = useState(0);
@@ -179,20 +178,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     e.preventDefault();
     if (!webEmail.trim()) return;
     setWebSubmitting(true);
+    let registeredToken = '';
     try {
-      await devosApi.submitPublicRequest({
-        requestType: 'DEMO_ACCESS',
-        organizationName: webOrg.trim() || webName.trim() || 'Webinar Attendee',
-        contactName: webName.trim() || undefined,
-        contactEmail: webEmail.trim(),
-        roleOrSegment: `${webRole} · ${webInterest}`,
-        notes: `Registered for DealCycle Evergreen Executive Briefing Webinar (${webInterest}).`,
+      const res = await devosApi.registerWebinar({
+        fullName: webName.trim() || 'Executive Guest',
+        organizationName: webOrg.trim() || webName.trim() || 'Development Firm',
+        email: webEmail.trim(),
+        roleTitle: webRole,
+        deploymentInterest: 'Evaluating via Executive Briefing',
+        watchImmediately: true,
       });
+      registeredToken = res?.registrant?.id || '';
+      if (registeredToken) {
+        try {
+          localStorage.setItem('dealcycle_webinar_token', registeredToken);
+          window.history.replaceState({}, '', `/?webinar=live&token=${encodeURIComponent(registeredToken)}`);
+        } catch {
+          // ignore
+        }
+      }
     } catch {
-      // Unlock briefing even if offline
+      // Fall back to direct briefing entry even if tunnel momentarily blips
     } finally {
       setWebSubmitting(false);
-      setWebUnlocked(true);
+      if (onOpenWebinarRoom) {
+        onOpenWebinarRoom(registeredToken || undefined);
+      } else {
+        setWebUnlocked(true);
+      }
     }
   };
 
@@ -429,7 +442,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={onOpenWebinarRoom || scrollToWebinar}
+                onClick={() => (onOpenWebinarRoom ? onOpenWebinarRoom() : scrollToWebinar())}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 hover:text-emerald-200 font-semibold text-sm cursor-pointer transition-colors"
               >
                 <Play className="w-4 h-4" />
@@ -472,7 +485,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap gap-3">
                 <button
-                  onClick={onOpenWebinarRoom || scrollToWebinar}
+                  onClick={() => (onOpenWebinarRoom ? onOpenWebinarRoom() : scrollToWebinar())}
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm cursor-pointer transition-colors"
                 >
                   <Play className="w-4 h-4" />
@@ -857,10 +870,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {onOpenWebinarRoom && (
                       <button
                         type="button"
-                        onClick={onOpenWebinarRoom}
+                        onClick={() => onOpenWebinarRoom()}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" /> Enter Full Executive Briefing Room →
+                        <Play className="w-3.5 h-3.5" /> Enter Full 22-Min Executive Briefing →
                       </button>
                     )}
                     <a
@@ -899,11 +912,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <>
                       <div className="space-y-1">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
-                          Instant Access + Founding Partner Briefing
+                          Free 22:53 Executive Briefing + Tech Stack Score
                         </span>
-                        <h3 className="text-lg font-bold text-white">Register to Watch the Interactive Briefing Now</h3>
+                        <h3 className="text-lg font-bold text-white">Unlock the Live UI Briefing + Free 1-Deal Sandbox Offer</h3>
                         <p className="text-xs text-slate-400">
-                          Unlock all 4 narrated briefing chapters immediately and reserve a 20-minute live deal walkthrough (bring 1 real site address or Excel proforma).
+                          Instant on-demand access with clickable chapters, 48-hour replay, printable 1-page Audit PDF, and a quick 45-sec gap check that highlights the exact demo for your #1 bottleneck.
                         </p>
                       </div>
 
@@ -920,7 +933,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             required
                             value={webOrg}
                             onChange={(e) => setWebOrg(e.target.value)}
-                            placeholder="Company / Development Firm"
+                            placeholder="Development Firm / Housing Authority / CDC"
                             className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
                           />
                         </div>
@@ -932,48 +945,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           placeholder="Work Email Address"
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
                         />
-                        <div className="grid sm:grid-cols-2 gap-3">
-                          <select
-                            value={webRole}
-                            onChange={(e) => setWebRole(e.target.value)}
-                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
-                          >
-                            <option>Developer / Principal</option>
-                            <option>VP of Development / Acquisitions</option>
-                            <option>Housing Authority / CDC</option>
-                            <option>Lender / Syndicator / CPA</option>
-                            <option>Architect / Civil / GC Partner</option>
-                          </select>
-                          <select
-                            value={webInterest}
-                            onChange={(e) => setWebInterest(e.target.value)}
-                            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
-                          >
-                            <option>Multi-Tenant SaaS (Founding Rate)</option>
-                            <option>Private Single-Tenant Branded Edition</option>
-                            <option>Enterprise Portfolio + Workforce/CDC</option>
-                            <option>Evaluating Both Options</option>
-                          </select>
-                        </div>
+                        <select
+                          value={webRole}
+                          onChange={(e) => setWebRole(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-slate-200"
+                        >
+                          <option>Managing Partner / Principal</option>
+                          <option>VP of Development</option>
+                          <option>Director of Acquisitions / Underwriting</option>
+                          <option>Nonprofit / CDC Executive Director</option>
+                          <option>Housing Authority / Workforce Partner</option>
+                          <option>Development / Project Manager</option>
+                          <option>CFO / Controller / Asset Manager</option>
+                          <option>Lender / Syndicator / CPA</option>
+                        </select>
                         <button
                           type="submit"
                           disabled={webSubmitting}
                           className="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                           <Play className="w-4 h-4" />
-                          {webSubmitting ? 'Unlocking Briefing…' : 'Unlock & Watch Briefing Now'}
+                          {webSubmitting ? 'Unlocking Briefing Room…' : 'Unlock Briefing & Get My Risk Score →'}
                         </button>
                       </form>
 
                       <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 flex items-center justify-between gap-2">
-                        <span>Prefer to skip straight to the interactive chapters?</span>
-                        <button
-                          type="button"
-                          onClick={() => setWebUnlocked(true)}
-                          className="text-emerald-400 hover:text-emerald-300 font-semibold underline cursor-pointer shrink-0"
+                        <span>Short on time? Watch the condensed 9-minute live UI reel:</span>
+                        <a
+                          href="/?webinar=highlight"
+                          className="text-emerald-400 hover:text-emerald-300 font-semibold underline shrink-0"
                         >
-                          Preview Now →
-                        </button>
+                          9-Min Demo Reel →
+                        </a>
                       </div>
                     </>
                   ) : (
