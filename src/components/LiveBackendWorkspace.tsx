@@ -24,7 +24,7 @@ import { AdminPage } from './AdminPage';
 import { WorkforceImpactPage } from './WorkforceImpactPage';
 import { LenderSyndicatorDesk } from './LenderSyndicatorDesk';
 import { AutomationsTemplatesPage } from './AutomationsTemplatesPage';
-import { FeasibilityDeepAnalytics } from './FeasibilityDeepAnalytics';
+import { FeasibilityDeepAnalytics, FeasibilityInputs } from './FeasibilityDeepAnalytics';
 import { MarketQapIntelligencePage } from './MarketQapIntelligencePage';
 import { BlueprintRevisionOverlayPanel } from './BlueprintRevisionOverlayPanel';
 import { ActiveView } from './Navigation';
@@ -40,19 +40,46 @@ import {
   DevosUser,
 } from '../utils/devosApi';
 
-const BRUCE_BASE = {
-  n1: 110,
-  n2: 94,
-  hardPSF: 190,
-  land: 0,
-  devFeePct: 0.15,
-  price: 0.82,
-  creditRate: 0.04,
-  boost: false,
-  rate: 0.06,
-  amort: 35,
-  dscr: 1.15,
-  annualCreditCap: null as number | null,
+const BRUCE_BASE: FeasibilityInputs = {
+  n1: 29,
+  n2: 11,
+  sf1: 600,
+  sf2: 900,
+  hardPSF: 332,
+  land: 1,
+  sitePerUnit: 20000,
+  grossFactor: 1.15,
+  hardCont: 0.05,
+  aePct: 0.038,
+  feesPerUnit: 10500,
+  feeReimb: 0,
+  miscPct: 0.04,
+  finPct: 0.07,
+  reservePerUnit: 6428,
+  devFeePct: 0.1235,
+  price: 0.77,
+  creditRate: 0.09,
+  nonElig: 0.045,
+  boost: true,
+  annualCreditCap: 1500000 as number | null,
+  rate: 0.0777,
+  amort: 40,
+  dscr: 1.17,
+  defPct: 0.50,
+  otherSources: 2420477,
+  ami: 105600,
+  ua1: 105,
+  ua2: 134,
+  vacancy: 0.07,
+  otherIncome: 15,
+  opexPerUnit: 6150,
+  tax: 1000,
+  taxEx: true,
+  tiers: [
+    { amiPct: 30, share: 0.20, isMarket: false },
+    { amiPct: 50, share: 0.30, isMarket: false },
+    { amiPct: 60, share: 0.50, isMarket: false },
+  ],
 };
 
 function fmtUsd(n: number | undefined | null) {
@@ -151,7 +178,7 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
   const [uwInputs, setUwInputs] = useState(BRUCE_BASE);
   const [uwResults, setUwResults] = useState<any>(null);
   const [calcLoading, setCalcLoading] = useState(false);
-  const [parcelAddress, setParcelAddress] = useState('1200 N Bruce St, Las Vegas, NV');
+  const [parcelAddress, setParcelAddress] = useState('800 N Bruce St, Las Vegas, NV 89101');
   const [parcelResult, setParcelResult] = useState<any>(null);
   const [parcelLoading, setParcelLoading] = useState(false);
 
@@ -1142,25 +1169,39 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
 
             {uwResults ? (() => {
               const gapAfter = Number(uwResults.gapAfter || 0);
+              const rawGap = Number(uwResults.gap || 0);
               const SOFT_FUND_BENCHMARK = 4300000;
               const gapPerUnit = uwResults.units ? gapAfter / uwResults.units : 0;
+              const defPctUsed = Number(uwInputs.defPct ?? 0.5);
+              // Estimate 15-yr cumulative cash flow available to repay Deferred Developer Fee (IRS IRC §42 test)
+              const estAnnualDs = uwResults.noi && uwInputs.dscr ? uwResults.noi / Math.max(1.05, Number(uwInputs.dscr)) : 0;
+              let est15YrCashFlow = 0;
+              for (let yr = 1; yr <= 15; yr++) {
+                const yrEgi = Number(uwResults.egi || 0) * Math.pow(1.02, yr - 1);
+                const yrOpex = Number(uwResults.opex || 0) * Math.pow(1.03, yr - 1);
+                const lpFee = 5100 * Math.pow(1.03, yr - 1);
+                est15YrCashFlow += Math.max(0, yrEgi - yrOpex - estAnnualDs - lpFee);
+              }
+              const ddfNeededToClose = Math.max(0, rawGap);
+              const ddfRepayable15Yr = ddfNeededToClose <= est15YrCashFlow;
+              const fullTargetDdfRepayable = Number(uwResults.defCap || 0) <= est15YrCashFlow;
               const verdictBox =
                 gapAfter <= 0
                   ? {
                       cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
                       title: 'This deal pencils on current numbers.',
-                      detail: `Sources cover 100% of Total Development Cost (${fmtUsd(uwResults.tdc)}) with ${fmtUsd(Math.abs(gapAfter))} cushion after fee deferral.`,
+                      detail: `Sources cover 100% of Total Development Cost (${fmtUsd(uwResults.tdc)}) with ${fmtUsd(Math.abs(gapAfter))} cushion after ${Math.round(defPctUsed * 100)}% fee deferral (${fmtUsd(uwResults.defCap)}).${!fullTargetDdfRepayable ? ` Note: Est. 15-yr cash flow (${fmtUsd(est15YrCashFlow)}) caps IRS-repayable deferred fee below ${fmtUsd(uwResults.defCap)}.` : ''}`,
                     }
                   : gapAfter <= SOFT_FUND_BENCHMARK
                   ? {
                       cls: 'bg-amber-500/10 border-amber-500/30 text-amber-200',
-                      title: `Needs ${fmtUsd(gapAfter)} in soft / gap funding (${fmtUsd(gapPerUnit)}/unit).`,
-                      detail: `Within typical public gap-funding capacity ($4.3M benchmark) after 50% developer-fee deferral (${fmtUsd(uwResults.defCap)}).`,
+                      title: `Needs ${fmtUsd(gapAfter)} in additional soft / gap funding (${fmtUsd(gapPerUnit)}/unit).`,
+                      detail: `Within typical public gap-funding capacity ($4.3M benchmark) after ${Math.round(defPctUsed * 100)}% developer-fee deferral (${fmtUsd(uwResults.defCap)}).`,
                     }
                   : {
                       cls: 'bg-rose-500/10 border-rose-500/30 text-rose-200',
                       title: `Does not pencil on current numbers — ${fmtUsd(gapAfter)} shortfall (${fmtUsd(gapPerUnit)}/unit).`,
-                      detail: `Shortfall after 50% developer-fee deferral (${fmtUsd(uwResults.defCap)}) exceeds typical $4.3M soft-fund capacity. Test 130% boost, lower hard cost, higher credit price, or a 9% phase.`,
+                      detail: `Shortfall after ${Math.round(defPctUsed * 100)}% developer-fee deferral (${fmtUsd(uwResults.defCap)}) exceeds typical $4.3M soft-fund capacity. Test 130% boost, higher credit price, lower perm rate, or a 9% phase.`,
                     };
 
               return (
@@ -1175,12 +1216,12 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                       ['Total Development Cost', fmtUsd(uwResults.tdc), `${fmtUsd(uwResults.tdcPerUnit)} / unit`, 'text-white'],
                       ['Developer Fee (15% Cap)', fmtUsd(uwResults.devFee), uwResults.devFeeWithin15Cap ? 'Pass · Within Cap' : 'Fail · Exceeds Cap', 'text-emerald-400'],
                       ['Gross Potential Rent', fmtUsd(uwResults.gpr), `${uwResults.units} total units`, 'text-slate-200'],
-                      ['Operating Expenses', fmtUsd(uwResults.opex), 'Excl. exempt tax', 'text-slate-200'],
+                      ['Operating Expenses', fmtUsd(uwResults.opex), uwInputs.taxEx !== false ? 'Excl. 501(c)(3) exempt tax' : 'Includes property tax', 'text-slate-200'],
                       ['Net Operating Income', fmtUsd(uwResults.noi), `DSCR ${uwInputs.dscr}x`, 'text-emerald-300'],
                       ['Permanent Loan', fmtUsd(uwResults.debt), `${(uwInputs.rate * 100).toFixed(2)}% / ${uwInputs.amort}yr`, 'text-sky-300'],
                       ['LIHTC Equity', fmtUsd(uwResults.equity), `Credits: ${fmtUsd(uwResults.credits)}/yr`, 'text-teal-300'],
-                      ['Gap After Fee Deferral', fmtUsd(uwResults.gapAfter), `50% defer: ${fmtUsd(uwResults.defCap)}`, gapAfter <= 0 ? 'text-emerald-400' : 'text-rose-400'],
-                      ['25% / 30% Bond Test', fmtUsd(uwResults.bondTest25Min), `30% Cap: ${fmtUsd(uwResults.bondCap30Max)}`, 'text-amber-300'],
+                      ['Gap After Fee Deferral', fmtUsd(uwResults.gapAfter), `${Math.round(defPctUsed * 100)}% DDF: ${fmtUsd(uwResults.defCap)}${Number(uwInputs.otherSources || 0) > 0 ? ` · Soft: ${fmtUsd(uwInputs.otherSources)}` : ''}`, gapAfter <= 0 ? 'text-emerald-400' : 'text-rose-400'],
+                      ['15-Yr Cash Flow (DDF Cap)', fmtUsd(est15YrCashFlow), `25% Bond Min: ${fmtUsd(uwResults.bondTest25Min)}`, fullTargetDdfRepayable ? 'text-emerald-300' : 'text-amber-300'],
                     ].map(([label, val, sub, color]) => (
                       <div key={label} className="bg-slate-950 border border-slate-800 rounded-lg p-3">
                         <div className="text-[10px] text-slate-400 uppercase tracking-wider">{label}</div>
@@ -1197,6 +1238,8 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                       ['A. Funding gap closed after fee deferral', gapAfter <= 0],
                       ['B. Gap within $4.3M soft-fund benchmark', gapAfter <= SOFT_FUND_BENCHMARK],
                       ['C. Developer fee within 15% cap', Boolean(uwResults.devFeeWithin15Cap)],
+                      [`D. Required DDF (${fmtUsd(ddfNeededToClose)}) repayable inside 15 yrs (Est. CF ${fmtUsd(est15YrCashFlow)})`, ddfRepayable15Yr],
+                      [`E. Full ${Math.round(defPctUsed * 100)}% target DDF (${fmtUsd(uwResults.defCap)}) repayable inside 15 yrs`, fullTargetDdfRepayable],
                     ].map(([label, ok]) => (
                       <div key={label as string} className="flex items-center justify-between py-1 border-b border-slate-800/70 last:border-0">
                         <span className="text-slate-300">{label}</span>
@@ -1237,7 +1280,7 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                 type="text"
                 value={parcelAddress}
                 onChange={(e) => setParcelAddress(e.target.value)}
-                placeholder="Enter street address, city, state (e.g., 1200 N Bruce St, Las Vegas, NV)"
+                placeholder="Enter street address, city, state (e.g., 800 N Bruce St, Las Vegas, NV 89101)"
                 className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-200 focus:outline-none focus:border-emerald-500/50"
               />
               <button

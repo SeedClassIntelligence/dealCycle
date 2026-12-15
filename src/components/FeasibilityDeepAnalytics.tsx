@@ -34,6 +34,7 @@ export interface FeasibilityInputs {
   boost: boolean;
   land?: number;
   annualCreditCap?: number | null;
+  [key: string]: any;
 }
 
 interface Props {
@@ -735,6 +736,81 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
         </form>
       )}
 
+      {/* Saved PostgreSQL Scenarios & Audit Notes Quick-Load Shelf */}
+      {savedVersions.length > 0 && (
+        <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                Saved Underwriting Scenarios in PostgreSQL ({savedVersions.length})
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Click any saved scenario to load all its assumptions directly into the live calculator above, or click <strong className="text-slate-200">Compare Versions</strong> for a full side-by-side delta.
+              </div>
+            </div>
+            {savedVersions.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => setShowDiffModal(true)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+              >
+                Open Side-by-Side Diff →
+              </button>
+            )}
+          </div>
+          <div className="grid md:grid-cols-2 gap-3">
+            {savedVersions.slice(0, 4).map((v) => {
+              const r = v.results_json || {};
+              const inp = v.inputs_json || {};
+              const gapVal = Number(r.gapAfterDeferral ?? r.gapAfter ?? 0);
+              const pencils = gapVal <= 0;
+              return (
+                <div key={v.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-mono text-slate-500">{v.project_name} · {String(v.created_at).slice(0, 10)}</div>
+                        <div className="font-bold text-white leading-snug">{v.version_label}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-bold shrink-0 ${pencils ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/15 text-rose-300 border-rose-500/40'}`}>
+                        {pencils ? 'PENCILS' : 'GAP'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-[10px] font-mono bg-slate-950 border border-slate-800/80 rounded-lg p-2">
+                      <div><span className="text-slate-500 block">TDC</span><span className="text-slate-200 font-bold">{fmtUsd(Number(r.tdc || 0))}</span></div>
+                      <div><span className="text-slate-500 block">Equity</span><span className="text-teal-300 font-bold">{fmtUsd(Number(r.equity || 0))}</span></div>
+                      <div><span className="text-slate-500 block">Perm Loan</span><span className="text-sky-300 font-bold">{fmtUsd(Number(r.permLoan ?? r.debt ?? 0))}</span></div>
+                      <div><span className="text-slate-500 block">Net Gap</span><span className={`font-bold ${pencils ? 'text-emerald-400' : 'text-rose-400'}`}>{fmtUsd(gapVal)}</span></div>
+                    </div>
+                    {v.notes && (
+                      <p className="text-[11px] text-slate-300 leading-relaxed line-clamp-3">{v.notes}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {Number(r.units || ((inp.n1 || 0) + (inp.n2 || 0)))}u · {Math.round(Number(inp.creditRate || 0.04) * 100)}% · {inp.boost ? '130% Boost' : '100% Basis'}
+                    </span>
+                    {onApplyInputs && inp && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApplyInputs(inp);
+                          onStatus(`Loaded "${v.version_label}" into Live Feasibility Studio.`);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[10px] cursor-pointer"
+                      >
+                        Load into Calculator ↑
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Clean 4-Tab Bar */}
       <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
         {[
@@ -1391,11 +1467,11 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl"
+              className="bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-4xl max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] font-mono uppercase text-emerald-400">PostgreSQL Pro Forma Diff</div>
+                  <div className="text-[10px] font-mono uppercase text-emerald-400">PostgreSQL Pro Forma Diff &amp; Underwriting Audit</div>
                   <h3 className="text-base font-bold text-white">Compare Saved Versions (What Moved the Gap?)</h3>
                 </div>
                 <button type="button" onClick={() => setShowDiffModal(false)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
@@ -1407,27 +1483,55 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-slate-400 mb-1">Baseline Version (A)</label>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-slate-400">Baseline Version (A)</label>
                       <select value={verA?.id || ''} onChange={(e) => setDiffAId(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200">
                         {savedVersions.map((v) => (
                           <option key={v.id} value={v.id}>{v.version_label} ({String(v.created_at).slice(0, 10)})</option>
                         ))}
                       </select>
+                      {onApplyInputs && verA?.inputs_json && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApplyInputs(verA.inputs_json);
+                            setShowDiffModal(false);
+                            onStatus(`Loaded "${verA.version_label}" into the Live Feasibility Calculator.`);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+                        >
+                          Load Version A into Calculator ↑
+                        </button>
+                      )}
                     </div>
-                    <div>
-                      <label className="block text-slate-400 mb-1">Comparison Version (B)</label>
+                    <div className="space-y-1.5">
+                      <label className="block text-slate-400">Comparison Version (B)</label>
                       <select value={verB?.id || ''} onChange={(e) => setDiffBId(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-200">
                         {savedVersions.map((v) => (
                           <option key={v.id} value={v.id}>{v.version_label} ({String(v.created_at).slice(0, 10)})</option>
                         ))}
                       </select>
+                      {onApplyInputs && verB?.inputs_json && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApplyInputs(verB.inputs_json);
+                            setShowDiffModal(false);
+                            onStatus(`Loaded "${verB.version_label}" into the Live Feasibility Calculator.`);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="w-full py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-[11px] cursor-pointer"
+                        >
+                          Load Version B into Calculator ↑
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
-                    <table className="w-full text-left font-mono">
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left font-mono">
                       <thead>
                         <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400 font-sans">
                           <th className="py-2.5 px-4">Metric</th>
@@ -1437,20 +1541,34 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
+                        <tr className="text-slate-300">
+                          <td className="py-2 px-4 font-sans">Units · Credit Rate · Boost</td>
+                          <td className="py-2 px-4 text-right">
+                            {Number(resA.units || ((verA?.inputs_json?.n1 || 0) + (verA?.inputs_json?.n2 || 0)))}u · {Math.round(Number(verA?.inputs_json?.creditRate || 0.04) * 100)}% · {verA?.inputs_json?.boost ? '130%' : '100%'}
+                          </td>
+                          <td className="py-2 px-4 text-right">
+                            {Number(resB.units || ((verB?.inputs_json?.n1 || 0) + (verB?.inputs_json?.n2 || 0)))}u · {Math.round(Number(verB?.inputs_json?.creditRate || 0.04) * 100)}% · {verB?.inputs_json?.boost ? '130%' : '100%'}
+                          </td>
+                          <td className="py-2 px-4 text-right text-slate-500">—</td>
+                        </tr>
                         {[
-                          ['Total Development Cost', Number(resA.tdc || 0), Number(resB.tdc || 0)],
-                          ['LIHTC Tax Credit Equity', Number(resA.equity || 0), Number(resB.equity || 0)],
-                          ['Permanent Loan', Number(resA.permLoan || 0), Number(resB.permLoan || 0)],
-                          ['Year 1 NOI', Number(resA.noi || 0), Number(resB.noi || 0)],
-                          ['Gap After Fee Deferral', Number(resA.gapAfterDeferral || 0), Number(resB.gapAfterDeferral || 0)],
-                        ].map(([lbl, a, b]) => {
+                          ['Total Development Cost', Number(resA.tdc || 0), Number(resB.tdc || 0), false],
+                          ['Annual LIHTC Credits', Number(resA.annualCredits ?? resA.credits ?? 0), Number(resB.annualCredits ?? resB.credits ?? 0), true],
+                          ['LIHTC Tax Credit Equity', Number(resA.equity || 0), Number(resB.equity || 0), true],
+                          ['Permanent Loan', Number(resA.permLoan ?? resA.debt ?? 0), Number(resB.permLoan ?? resB.debt ?? 0), true],
+                          ['Soft / Other Sources', Number(verA?.inputs_json?.otherSources || 0), Number(verB?.inputs_json?.otherSources || 0), true],
+                          ['Year 1 NOI', Number(resA.noi || 0), Number(resB.noi || 0), true],
+                          ['Gap Before Fee Deferral', Number(resA.gapBeforeDeferral ?? resA.gap ?? 0), Number(resB.gapBeforeDeferral ?? resB.gap ?? 0), false],
+                          ['Gap After Fee Deferral', Number(resA.gapAfterDeferral ?? resA.gapAfter ?? 0), Number(resB.gapAfterDeferral ?? resB.gapAfter ?? 0), false],
+                        ].map(([lbl, a, b, higherIsBetter]) => {
                           const diff = (b as number) - (a as number);
+                          const good = higherIsBetter ? diff > 0 : diff < 0;
                           return (
                             <tr key={lbl as string} className={lbl === 'Gap After Fee Deferral' ? 'font-bold bg-slate-900/70 text-white' : 'text-slate-300'}>
                               <td className="py-2.5 px-4 font-sans">{lbl as string}</td>
                               <td className="py-2.5 px-4 text-right">{fmtUsd(a as number)}</td>
                               <td className="py-2.5 px-4 text-right">{fmtUsd(b as number)}</td>
-                              <td className={`py-2.5 px-4 text-right ${diff === 0 ? 'text-slate-500' : (lbl === 'Gap After Fee Deferral' ? diff < 0 : diff > 0) ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              <td className={`py-2.5 px-4 text-right ${diff === 0 ? 'text-slate-500' : good ? 'text-emerald-400' : 'text-rose-400'}`}>
                                 {diff === 0 ? '—' : `${diff > 0 ? '+' : ''}${fmtUsd(diff)}`}
                               </td>
                             </tr>
@@ -1459,6 +1577,19 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
                       </tbody>
                     </table>
                   </div>
+
+                  {(verA?.notes || verB?.notes) && (
+                    <div className="grid sm:grid-cols-2 gap-3 text-[11px]">
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                        <div className="font-mono text-[10px] uppercase text-emerald-400 font-bold">Audit Notes — {verA?.version_label}</div>
+                        <p className="text-slate-300 leading-relaxed whitespace-pre-line">{verA?.notes || '—'}</p>
+                      </div>
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                        <div className="font-mono text-[10px] uppercase text-sky-400 font-bold">Audit Notes — {verB?.version_label}</div>
+                        <p className="text-slate-300 leading-relaxed whitespace-pre-line">{verB?.notes || '—'}</p>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>
