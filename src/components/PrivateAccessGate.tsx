@@ -3,10 +3,14 @@ import { Building2, Lock, Mail, Eye, EyeOff, ShieldCheck, Send, CheckCircle2 } f
 import { devosApi } from '../utils/devosApi';
 import { BRAND } from '../config/brandConfig';
 
-// SHA-256 digest of the default private preview passcode (normalized uppercase, hyphens/spaces ignored).
-// Server-side SITE_ACCESS_PASSCODE in backend/.env takes precedence whenever API is reachable.
-const FALLBACK_PASSCODE_SHA256 = '667ea899f4ec37eed324aea005498638de9dca7cbaa99a5061093743cbb5f61e';
-export const PASSCODE_SESSION_KEY = 'dealcycle_private_passcode_unlocked_849';
+// SHA-256 digests of the default private preview passcodes (normalized uppercase, hyphens/spaces ignored).
+// Server-side SITE_ACCESS_PASSCODE / KGDG_ACCESS_PASSCODE in backend/.env take precedence whenever API is reachable.
+const FALLBACK_DEALCYCLE_PASSCODE_SHA256 = '667ea899f4ec37eed324aea005498638de9dca7cbaa99a5061093743cbb5f61e';
+const FALLBACK_KGDG_PASSCODE_SHA256 = 'b0bea7b721c8fd5e98e6a3c315dc6e13fc0a9f1386471aceb589925acad04d18';
+export const PASSCODE_SESSION_KEY =
+  BRAND.id === 'kgdg'
+    ? 'kgdg_private_passcode_unlocked_414'
+    : 'dealcycle_private_passcode_unlocked_849';
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
@@ -44,7 +48,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
     setChecking(true);
     setError('');
     try {
-      const res = await devosApi.verifyAccessPasscode(cleaned);
+      const res = await devosApi.verifyAccessPasscode(cleaned, BRAND.id);
       if (res?.valid) {
         sessionStorage.setItem(PASSCODE_SESSION_KEY, '1');
         onUnlocked();
@@ -58,7 +62,9 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
       } else {
         try {
           const hex = await sha256Hex(cleaned.replace(/[\s-]+/g, ''));
-          if (hex === FALLBACK_PASSCODE_SHA256) {
+          const expectedHex =
+            BRAND.id === 'kgdg' ? FALLBACK_KGDG_PASSCODE_SHA256 : FALLBACK_DEALCYCLE_PASSCODE_SHA256;
+          if (hex === expectedHex) {
             sessionStorage.setItem(PASSCODE_SESSION_KEY, '1');
             onUnlocked();
             return;
@@ -125,7 +131,9 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
 
           <form onSubmit={handleUnlock} className="space-y-3.5 text-xs">
             <div>
-              <label className="block text-slate-400 mb-1.5 font-medium">Partner Access Passcode</label>
+              <label className="block text-slate-400 mb-1.5 font-medium">
+                {BRAND.id === 'kgdg' ? 'KG Development Group Access Code' : 'Partner Access Passcode'}
+              </label>
               <div className="relative">
                 <input
                   type={showCode ? 'text' : 'password'}
@@ -136,7 +144,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
                     setPasscode(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter passcode…"
+                  placeholder={BRAND.id === 'kgdg' ? 'Enter KGDG access code…' : 'Enter passcode…'}
                   className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white font-mono tracking-wider focus:outline-none"
                 />
                 <button
@@ -162,7 +170,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
               className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
             >
               <ShieldCheck className="w-4 h-4" />
-              {checking ? 'Verifying Passcode…' : 'Unlock DealCycle'}
+              {checking ? 'Verifying Passcode…' : `Unlock ${BRAND.name}`}
             </button>
           </form>
 
@@ -252,7 +260,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
         </div>
 
         <div className="text-center text-[10px] text-slate-600 font-mono">
-          DealCycle · Real Estate Development Operating System · Private Access Controlled
+          {BRAND.fullName} · {BRAND.tagline} · Private Access Controlled
         </div>
       </div>
     </div>

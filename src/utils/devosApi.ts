@@ -577,10 +577,10 @@ export const devosApi = {
     }),
 
   // Public Unauthenticated Intake, Demo & Consulting Requests + Master Admin Inbound Queue
-  verifyAccessPasscode: (passcode: string) =>
-    apiFetch<{ valid: boolean; unlockedAt?: string }>('/api/public/verify-passcode', {
+  verifyAccessPasscode: (passcode: string, brand?: string) =>
+    apiFetch<{ valid: boolean; brand?: string; unlockedAt?: string }>('/api/public/verify-passcode', {
       method: 'POST',
-      body: JSON.stringify({ passcode }),
+      body: JSON.stringify({ passcode, brand }),
     }),
   getPublicSignatureEnvelope: (signatureId: string) =>
     apiFetch<{ signature: any }>(`/api/public/sign/${signatureId}`),

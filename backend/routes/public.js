@@ -39,11 +39,16 @@ async function notifyOwnerByEmail(record) {
   }
 }
 
-// Private Partner Preview Passcode Verification
+// Private Partner Preview & Single-Tenant Passcode Verification
 router.post('/verify-passcode', (req, res) => {
   const normalize = (s) => String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '');
   const submitted = normalize(req.body?.passcode);
-  const expected = normalize(process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-849');
+  const reqBrand = String(req.body?.brand || '').trim().toLowerCase();
+  const isKgdg = reqBrand === 'kgdg' || String(process.env.SINGLE_TENANT_MODE || '').toLowerCase() === 'true';
+  const expectedRaw = isKgdg
+    ? (process.env.KGDG_ACCESS_PASSCODE || 'KGDG-414')
+    : (process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-849');
+  const expected = normalize(expectedRaw);
   if (!submitted) {
     return res.status(400).json({ valid: false, error: 'Please enter an access passcode.' });
   }
@@ -51,9 +56,14 @@ router.post('/verify-passcode', (req, res) => {
   const b = crypto.createHash('sha256').update(expected).digest();
   const valid = crypto.timingSafeEqual(a, b);
   if (!valid) {
-    return res.status(401).json({ valid: false, error: 'Invalid passcode. Contact Darnell at development@dealcycle.co to request access.' });
+    return res.status(401).json({
+      valid: false,
+      error: isKgdg
+        ? 'Invalid KG Development Group passcode. Contact Darnell at development@dealcycle.co for your team code.'
+        : 'Invalid passcode. Contact Darnell at development@dealcycle.co to request access.',
+    });
   }
-  res.json({ valid: true, unlockedAt: new Date().toISOString() });
+  res.json({ valid: true, brand: isKgdg ? 'kgdg' : 'dealcycle', unlockedAt: new Date().toISOString() });
 });
 
 router.post('/requests', async (req, res, next) => {
