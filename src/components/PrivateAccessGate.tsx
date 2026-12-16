@@ -6,10 +6,10 @@ import { BRAND } from '../config/brandConfig';
 // SHA-256 digests of the default private preview passcodes (normalized uppercase, hyphens/spaces ignored).
 // Server-side SITE_ACCESS_PASSCODE / KGDG_ACCESS_PASSCODE in backend/.env take precedence whenever API is reachable.
 const FALLBACK_DEALCYCLE_PASSCODE_SHA256 = '667ea899f4ec37eed324aea005498638de9dca7cbaa99a5061093743cbb5f61e';
-const FALLBACK_KGDG_PASSCODE_SHA256 = 'b0bea7b721c8fd5e98e6a3c315dc6e13fc0a9f1386471aceb589925acad04d18';
+const FALLBACK_KGDG_PASSCODE_SHA256 = '24d3a11a0d383741de2fee9d1c7c045a905bcc7f0561bf1e5c7bce732a2d1271';
 export const PASSCODE_SESSION_KEY =
   BRAND.id === 'kgdg'
-    ? 'kgdg_private_passcode_unlocked_414'
+    ? 'kgdg_private_passcode_unlocked_5710'
     : 'dealcycle_private_passcode_unlocked_849';
 
 async function sha256Hex(input: string): Promise<string> {

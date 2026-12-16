@@ -46,7 +46,7 @@ router.post('/verify-passcode', (req, res) => {
   const reqBrand = String(req.body?.brand || '').trim().toLowerCase();
   const isKgdg = reqBrand === 'kgdg' || String(process.env.SINGLE_TENANT_MODE || '').toLowerCase() === 'true';
   const expectedRaw = isKgdg
-    ? (process.env.KGDG_ACCESS_PASSCODE || 'KGDG-414')
+    ? (process.env.KGDG_ACCESS_PASSCODE || 'KGDG-5710')
     : (process.env.SITE_ACCESS_PASSCODE || 'DEALCYCLE-849');
   const expected = normalize(expectedRaw);
   if (!submitted) {
