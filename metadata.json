@@ -1,0 +1,6 @@
+{
+  "name": "KG Development Group Intelligence Platform",
+  "description": "Enterprise progressive underwriting, relationship intelligence, feasibility screening, capital-at-risk modeling, and portfolio risk governance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

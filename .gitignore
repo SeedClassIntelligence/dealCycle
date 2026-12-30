@@ -1,26 +1,23 @@
-# ── NEVER COMMIT THESE ────────────────────────
-.env
-.env.local
-.env.production
-.env.*
-
-# Logs
-logs/
-*.log
-
-# Dependencies
 node_modules/
-
-# OS files
+backend/node_modules/
+backend/.pgdata*
+backend/logs/
+backend/storage/
+build/
+dist/
+dist-kgdg/
+video/webinar-suite/audio/
+video/webinar-suite/clips/
+video/webinar-suite/ui/
+video/webinar-suite/framed/
+video/webinar-suite/slides/
+video/webinar-suite/*.mp4
+video/dealcycle-pitch/.hyperframes/
+coverage/
 .DS_Store
-Thumbs.db
-
-# Embedded PostgreSQL data cluster & test data
-*.pgdata*
-.pgdata*
-**/.pgdata*/**
-**/*.pgdata*/**
-
-# Archives & Scratch
-*.zip
-scratch/
+*.log
+.env*
+!.env.example
+!.env.kgdg
+!backend/.env.example
+!backend/.env.kgdg.example
