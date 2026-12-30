@@ -144,7 +144,7 @@ export default function App() {
 
   // Hydrate server-side Developer-controlled role visibility policy for the signed-in user
   useEffect(() => {
-    if (!getStoredToken()) {
+    if (!passcodeUnlocked || !getStoredToken()) {
       setMyVisibility(null);
       return;
     }
@@ -154,7 +154,7 @@ export default function App() {
         if (res?.policy) setMyVisibility(res.policy);
       })
       .catch(() => {});
-  }, [authUser]);
+  }, [authUser, passcodeUnlocked]);
 
   const isViewBlockedByPolicy = Boolean(
     activeVisibility &&
@@ -185,9 +185,9 @@ export default function App() {
     }
   }, [showLanding, showWebinar, showPublicIntake, publicFeatureSlug]);
 
-  // In OPEN_ACCESS_MODE, silently connect to the live preview session if available (zero login prompt)
+  // In OPEN_ACCESS_MODE, silently connect to the live preview session ONLY AFTER the passcode gate is unlocked
   useEffect(() => {
-    if (!OPEN_ACCESS_MODE || getStoredToken()) return;
+    if (!OPEN_ACCESS_MODE || !passcodeUnlocked || getStoredToken()) return;
     loginLive('admin@kgdg.dev', 'DevOS2026!')
       .then((res) => {
         if (res?.user) {
@@ -198,7 +198,7 @@ export default function App() {
       .catch(() => {
         // Offline / static preview fallback — stay open without blocking
       });
-  }, []);
+  }, [passcodeUnlocked]);
 
   const selectedDeal = deals.find((d) => d.id === selectedDealId) || null;
 
@@ -503,6 +503,12 @@ export default function App() {
     return <PartnerSignPortal envelopeId={signEnvelopeParam} />;
   }
 
+  // FULL-SITE ACCESS PASSCODE GATE: Locks the home page, compare page, webinar, intake portal, AND workspace
+  // until the visitor enters a valid access code from Darnell.
+  if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {
+    return <PrivateAccessGate onUnlocked={() => setPasscodeUnlocked(true)} />;
+  }
+
   // PUBLIC SEO VIEW 1: Dedicated Evergreen Sales Webinar Room (?webinar=live | replay | highlight)
   if (showWebinar) {
     return (
@@ -617,11 +623,6 @@ export default function App() {
         minUnits={tenantCriteria.minUnits}
       />
     );
-  }
-
-  // PRIVATE WORKSPACE PASSCODE GATE: Protects live deals, underwriting & KGDG private edition behind DEALCYCLE-849
-  if (REQUIRE_ACCESS_PASSCODE && !passcodeUnlocked) {
-    return <PrivateAccessGate onUnlocked={() => setPasscodeUnlocked(true)} />;
   }
 
   // STRICT ENTERPRISE AUTH GATE: Bypassed while OPEN_ACCESS_MODE is true (flip flag to re-enable)

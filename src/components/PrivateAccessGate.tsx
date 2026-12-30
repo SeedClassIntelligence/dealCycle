@@ -9,8 +9,8 @@ const FALLBACK_DEALCYCLE_PASSCODE_SHA256 = '667ea899f4ec37eed324aea005498638de9d
 const FALLBACK_KGDG_PASSCODE_SHA256 = '24d3a11a0d383741de2fee9d1c7c045a905bcc7f0561bf1e5c7bce732a2d1271';
 export const PASSCODE_SESSION_KEY =
   BRAND.id === 'kgdg'
-    ? 'kgdg_private_passcode_unlocked_5710'
-    : 'dealcycle_private_passcode_unlocked_849';
+    ? 'kgdg_site_lock_v2_5710'
+    : 'dealcycle_site_lock_v2_849';
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
@@ -120,7 +120,7 @@ export const PrivateAccessGate: React.FC<Props> = ({ onUnlocked }) => {
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-white">Enter Access Passcode</h1>
             <p className="text-xs text-slate-400 leading-relaxed">
-              {BRAND.fullName} is private for authorized development team members, partners, lenders, and advisors. Enter your passcode below to unlock the platform.
+              {BRAND.fullName} is private and invite-only. You must enter an access code from Darnell to view the site or platform.
             </p>
             {BRAND.singleTenant && (
               <p className="text-[10px] font-mono text-emerald-400/80 pt-1">
