@@ -516,23 +516,57 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
   };
 
   const handleExportQboCsv = () => {
-    const header = 'Vendor,Role,Invoice Number,Cost Code,Amount,Lien Waiver Attached,Status,Submitted Date';
-    const lines = invoices.map((i) =>
-      [
+    const activeProj = projects.find((p) => p.id === selectedProjectId);
+    const loc = activeProj?.name || 'Active Project';
+    const header = 'BillNo,Supplier,BillDate,DueDate,Terms,Memo,Account,LineDescription,LineAmount,Location';
+    const lines = invoices.map((i) => {
+      const billDate = String(i.submitted_at || new Date().toISOString()).slice(0, 10);
+      const due = new Date(new Date(billDate).getTime() + 30 * 86400000).toISOString().slice(0, 10);
+      return [
+        i.invoice_number,
+        i.vendor_name,
+        billDate,
+        due,
+        'Net 30',
+        `Cost Code ${i.cost_code} | Waiver: ${i.waiver_attached ? 'Attached' : 'Missing'} | Status: ${i.status}`,
+        `Construction WIP:${i.cost_code}`,
+        `${i.vendor_role || 'Vendor'} — ${i.notes || i.invoice_number}`,
+        Number(i.amount).toFixed(2),
+        loc,
+      ]
+        .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+        .join(',');
+    });
+    downloadCsv(`DealCycle_QuickBooks_Online_Bills_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines].join('\n'));
+    onStatus(`Exported ${invoices.length} invoice(s) in QuickBooks Online Bills CSV format.`);
+  };
+
+  const handleExportYardiCsv = () => {
+    const activeProj = projects.find((p) => p.id === selectedProjectId);
+    const propCode = (activeProj?.id || 'PROP01').slice(0, 12).toUpperCase();
+    const header = 'PropertyCode,VendorName,VendorRole,InvoiceNumber,InvoiceDate,PostMonth,GLAccount,CostCode,Amount,LienWaiverStatus,ApprovalStatus,Notes';
+    const lines = invoices.map((i) => {
+      const invDate = String(i.submitted_at || new Date().toISOString()).slice(0, 10);
+      const postMonth = invDate.slice(0, 7);
+      return [
+        propCode,
         i.vendor_name,
         i.vendor_role,
         i.invoice_number,
+        invDate,
+        postMonth,
+        `1500-${String(i.cost_code || '00-000').replace(/[^0-9]/g, '').slice(0, 5)}`,
         i.cost_code,
-        Number(i.amount),
-        i.waiver_attached ? 'YES' : 'NO',
+        Number(i.amount).toFixed(2),
+        i.waiver_attached ? 'CONDITIONAL_ATTACHED' : 'MISSING',
         i.status,
-        String(i.submitted_at || '').slice(0, 10),
+        i.notes || '',
       ]
         .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-        .join(',')
-    );
-    downloadCsv(`DealCycle_QuickBooks_Yardi_Export_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines].join('\n'));
-    onStatus(`Exported ${invoices.length} invoice(s) to QuickBooks / Yardi CSV.`);
+        .join(',');
+    });
+    downloadCsv(`DealCycle_Yardi_Voyager_AP_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines].join('\n'));
+    onStatus(`Exported ${invoices.length} invoice(s) in Yardi Voyager AP Import CSV format.`);
   };
 
   const handleUploadTemplateFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -830,12 +864,18 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
             <div className="text-slate-400">
               Architects, civil engineers, plumbers, and GCs submit invoices directly inside the deal — PostgreSQL blocks duplicate invoice numbers automatically.
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleExportQboCsv}
                 className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1.5 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-400" /> Export QuickBooks / Yardi CSV
+                <Download className="w-3.5 h-3.5 text-emerald-400" /> QuickBooks Online CSV
+              </button>
+              <button
+                onClick={handleExportYardiCsv}
+                className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-sky-400" /> Yardi Voyager AP CSV
               </button>
               <button
                 onClick={() => setShowNewInv(!showNewInv)}

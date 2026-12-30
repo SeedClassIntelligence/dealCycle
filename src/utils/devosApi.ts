@@ -863,4 +863,71 @@ export const devosApi = {
     apiFetch<{ deleted: boolean; id: string }>(`/api/admin/margin-meter/support-hours/${id}`, {
       method: 'DELETE',
     }),
+
+  // Durable PostgreSQL Pre-Dev Deal Pipeline & Partners CRM
+  listPipelineDeals: () => apiFetch<{ deals: any[] }>('/api/pipeline-deals'),
+  createPipelineDeal: (deal: any) =>
+    apiFetch<{ deal: any }>('/api/pipeline-deals', {
+      method: 'POST',
+      body: JSON.stringify(deal),
+    }),
+  updatePipelineDeal: (id: string, deal: any) =>
+    apiFetch<{ deal: any }>(`/api/pipeline-deals/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(deal),
+    }),
+  deletePipelineDeal: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/pipeline-deals/${id}`, {
+      method: 'DELETE',
+    }),
+  listCrmOrganizations: () => apiFetch<{ organizations: any[] }>('/api/pipeline-deals/crm/organizations'),
+  saveCrmOrganization: (org: any) =>
+    apiFetch<{ organization: any }>('/api/pipeline-deals/crm/organizations', {
+      method: 'POST',
+      body: JSON.stringify(org),
+    }),
+  deleteCrmOrganization: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/pipeline-deals/crm/organizations/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Immutable Audit Ledger, SHA-256 Chain Verification & Infrastructure Readiness
+  listAuditEvents: (params?: { entityType?: string; entityId?: string; eventType?: string; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.entityType) qs.set('entityType', params.entityType);
+    if (params?.entityId) qs.set('entityId', params.entityId);
+    if (params?.eventType) qs.set('eventType', params.eventType);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return apiFetch<{ events: any[]; chain: any }>(q ? `/api/audit?${q}` : '/api/audit');
+  },
+  verifyAuditChain: () => apiFetch<{ verified: boolean; chainedCount: number; brokenAt: string | null; latestHash: string | null }>('/api/audit/verify'),
+  getInfrastructureReadiness: () => apiFetch<any>('/api/audit/readiness'),
+  exportAuditCsv: async (): Promise<string> => {
+    const token = getStoredToken();
+    const res = await fetch(resolveApiUrl('/api/audit/export'), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to export audit CSV');
+    return res.text();
+  },
+
+  // Real Authenticated Document Vault Binary Download / Preview
+  downloadDocumentVersion: async (assetId: string, versionId: string, download = false): Promise<{ blob: Blob; filename: string }> => {
+    const token = getStoredToken();
+    const baseUrl = resolveApiUrl(`/api/documents-vault/${assetId}/versions/${versionId}/download`);
+    const url = download ? `${baseUrl}?download=1` : baseUrl;
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error || `Document download failed (${res.status})`);
+    }
+    const cd = res.headers.get('content-disposition') || '';
+    const m = cd.match(/filename="([^"]+)"/i);
+    const filename = m ? m[1] : `document_${versionId}.pdf`;
+    const blob = await res.blob();
+    return { blob, filename };
+  },
 };

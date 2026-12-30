@@ -187,7 +187,7 @@ async function confirmIntakeItem(itemId, organizationId, overrides = {}, actor, 
       );
       const nextVer = Number(maxRes.rows[0].max_ver) + 1;
       const versionId = `dver-${uuidv4()}`;
-      const vaultStorageKey = writeFileToStorage(organizationId, targetAssetId, nextVer, item.filename, fileBuffer);
+      const vaultStorageKey = await writeFileToStorage(organizationId, targetAssetId, nextVer, item.filename, fileBuffer, item.mime_type);
 
       await client.query(
         `UPDATE document_versions SET is_superseded = TRUE WHERE document_asset_id = $1`,
@@ -230,7 +230,7 @@ async function confirmIntakeItem(itemId, organizationId, overrides = {}, actor, 
       // Create new document asset + v1
       const assetId = `dast-${uuidv4()}`;
       const versionId = `dver-${uuidv4()}`;
-      const vaultStorageKey = writeFileToStorage(organizationId, assetId, 1, item.filename, fileBuffer);
+      const vaultStorageKey = await writeFileToStorage(organizationId, assetId, 1, item.filename, fileBuffer, item.mime_type);
 
       const assetRes = await client.query(`
         INSERT INTO document_assets (

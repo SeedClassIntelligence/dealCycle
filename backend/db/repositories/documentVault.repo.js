@@ -4,14 +4,14 @@
 // Auto-aligns every uploaded file to organization_id + opportunity_id
 // ══════════════════════════════════════════════════════════════
 
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { query, transaction } = require('../pool');
 const { recordAuditEvent } = require('./audit.repo');
+const objectStorage = require('../../services/objectStorage');
 
-const STORAGE_ROOT = path.join(__dirname, '..', '..', 'storage');
+const STORAGE_ROOT = objectStorage.LOCAL_STORAGE_ROOT;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB per file
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -78,12 +78,9 @@ function validateFile({ filename, mimeType, contentBase64 }) {
   return { buffer, safeFilename, checksum, sizeBytes: buffer.length };
 }
 
-function writeFileToStorage(organizationId, assetId, versionNumber, safeFilename, buffer) {
-  const relKey = path.join(organizationId, assetId, `v${versionNumber}_${safeFilename}`);
-  const fullPath = path.join(STORAGE_ROOT, relKey);
-  fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-  fs.writeFileSync(fullPath, buffer);
-  return relKey.replace(/\\/g, '/');
+async function writeFileToStorage(organizationId, assetId, versionNumber, safeFilename, buffer, contentType) {
+  const relKey = `${organizationId}/${assetId}/v${versionNumber}_${safeFilename}`;
+  return objectStorage.putObject(relKey, buffer, contentType || 'application/octet-stream');
 }
 
 async function uploadOpportunityDocument(opportunityId, organizationId, data, actor, correlationId) {
@@ -99,7 +96,7 @@ async function uploadOpportunityDocument(opportunityId, organizationId, data, ac
 
     const assetId = `dast-${uuidv4()}`;
     const versionId = `dver-${uuidv4()}`;
-    const storageKey = writeFileToStorage(organizationId, assetId, 1, validated.safeFilename, validated.buffer);
+    const storageKey = await writeFileToStorage(organizationId, assetId, 1, validated.safeFilename, validated.buffer, data.mimeType);
 
     const assetRes = await client.query(`
       INSERT INTO document_assets (
@@ -170,7 +167,7 @@ async function addDocumentVersion(assetId, organizationId, data, actor, correlat
     );
     const nextVer = Number(maxRes.rows[0].max_ver) + 1;
     const versionId = `dver-${uuidv4()}`;
-    const storageKey = writeFileToStorage(organizationId, assetId, nextVer, validated.safeFilename, validated.buffer);
+    const storageKey = await writeFileToStorage(organizationId, assetId, nextVer, validated.safeFilename, validated.buffer, data.mimeType);
 
     await client.query(
       `UPDATE document_versions SET is_superseded = TRUE WHERE document_asset_id = $1`,
@@ -244,7 +241,9 @@ async function listOpportunityDocuments(opportunityId, organizationId) {
 
   const { rows } = await query(`
     SELECT a.*,
-           (SELECT COUNT(*)::int FROM document_versions v WHERE v.document_asset_id = a.id) AS version_count
+           (SELECT COUNT(*)::int FROM document_versions v WHERE v.document_asset_id = a.id) AS version_count,
+           (SELECT v.id FROM document_versions v WHERE v.document_asset_id = a.id ORDER BY v.version_number DESC LIMIT 1) AS latest_version_id,
+           (SELECT v.filename FROM document_versions v WHERE v.document_asset_id = a.id ORDER BY v.version_number DESC LIMIT 1) AS latest_filename
     FROM document_assets a
     WHERE a.opportunity_id = $1 AND a.organization_id = $2
     ORDER BY a.created_at DESC
@@ -252,11 +251,47 @@ async function listOpportunityDocuments(opportunityId, organizationId) {
   return rows;
 }
 
+async function getDocumentVersionBinary(assetId, versionId, organizationId, actor, correlationId) {
+  const { rows } = await query(
+    `SELECT v.*, a.title
+     FROM document_versions v
+     JOIN document_assets a ON a.id = v.document_asset_id
+     WHERE v.id = $1 AND v.document_asset_id = $2 AND v.organization_id = $3`,
+    [versionId, assetId, organizationId]
+  );
+  const ver = rows[0];
+  if (!ver) return null;
+
+  const buffer = await objectStorage.getObject(ver.storage_key);
+  if (!buffer) return null;
+
+  await recordAuditEvent({
+    organizationId,
+    actorUserId: actor?.userId || null,
+    actorMembershipId: actor?.membershipId || null,
+    actorRole: actor?.roleId || null,
+    eventType: 'DOCUMENT_DOWNLOADED',
+    entityType: 'document_asset',
+    entityId: assetId,
+    newState: { versionId, revisionLabel: ver.revision_label, filename: ver.filename, checksum: ver.checksum_sha256 },
+    correlationId,
+    ipAddress: actor?.ipAddress || null,
+  });
+
+  return {
+    buffer,
+    filename: ver.filename,
+    mimeType: ver.mime_type,
+    checksum: ver.checksum_sha256,
+  };
+}
+
 module.exports = {
   uploadOpportunityDocument,
   addDocumentVersion,
   getDocumentAsset,
   listOpportunityDocuments,
+  getDocumentVersionBinary,
   validateFile,
   writeFileToStorage,
   STORAGE_ROOT,

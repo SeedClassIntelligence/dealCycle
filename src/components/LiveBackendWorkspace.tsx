@@ -137,8 +137,8 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
   }, [propUser]);
   const [contractsSubTab, setContractsSubTab] = useState<'contracts' | 'agreements'>('contracts');
   const [promotingId, setPromotingId] = useState<string | null>(null);
-  const [email, setEmail] = useState('admin@kgdg.dev');
-  const [password, setPassword] = useState('DevOS2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -574,7 +574,7 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
         partyRole: 'Lead Developer',
         userId: user?.id,
         signerName: user?.name || 'Lead Developer',
-        signerEmail: user?.email || 'admin@kgdg.dev',
+        signerEmail: user?.email || 'development@dealcycle.co',
         accessLevel: 'INTERNAL_TEAM',
       });
 
@@ -1583,20 +1583,83 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                     </div>
 
                     <div className="pt-2 border-t border-slate-800/80 space-y-2">
-                      <button
-                        onClick={() => handleToggleHistory(doc.id)}
-                        className="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer"
-                      >
-                        {isOpen ? 'Hide Revision History' : 'View Revision History'}
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => handleToggleHistory(doc.id)}
+                          className="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer"
+                        >
+                          {isOpen ? 'Hide Revision History' : 'View Revision History'}
+                        </button>
+                        {doc.latest_version_id && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const { blob } = await devosApi.downloadDocumentVersion(doc.id, doc.latest_version_id, false);
+                                  const url = URL.createObjectURL(blob);
+                                  window.open(url, '_blank', 'noopener,noreferrer');
+                                  setStatusMsg(`Opened verified PDF binary for "${doc.title}".`);
+                                } catch (e: any) {
+                                  setErrorMsg(e?.message || 'Could not open PDF');
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[10px] font-semibold cursor-pointer"
+                            >
+                              View PDF
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const { blob, filename } = await devosApi.downloadDocumentVersion(doc.id, doc.latest_version_id, true);
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = filename;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                  setStatusMsg(`Downloaded SHA-256 verified file: ${filename}`);
+                                } catch (e: any) {
+                                  setErrorMsg(e?.message || 'Download failed');
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold cursor-pointer"
+                            >
+                              Download
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       {isOpen && (
                         <div className="space-y-1">
                           {versions.map((v) => (
-                            <div key={v.id} className="flex items-center justify-between text-[10px] bg-slate-950 rounded px-2 py-1">
+                            <div key={v.id} className="flex items-center justify-between gap-2 text-[10px] bg-slate-950 rounded px-2 py-1">
                               <span className="font-mono text-slate-200 truncate">{v.revision_label || `v${v.version_number}`}</span>
-                              <span className={v.is_superseded ? 'text-slate-500' : 'text-emerald-400 font-semibold'}>
-                                {v.is_superseded ? 'Superseded' : 'Active'}
-                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={v.is_superseded ? 'text-slate-500' : 'text-emerald-400 font-semibold'}>
+                                  {v.is_superseded ? 'Superseded' : 'Active'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      const { blob, filename } = await devosApi.downloadDocumentVersion(doc.id, v.id, true);
+                                      const url = URL.createObjectURL(blob);
+                                      const a = document.createElement('a');
+                                      a.href = url;
+                                      a.download = filename;
+                                      a.click();
+                                      URL.revokeObjectURL(url);
+                                    } catch (e: any) {
+                                      setErrorMsg(e?.message || 'Download failed');
+                                    }
+                                  }}
+                                  className="text-sky-400 hover:text-sky-300 underline cursor-pointer"
+                                >
+                                  PDF
+                                </button>
+                              </div>
                             </div>
                           ))}
                         </div>

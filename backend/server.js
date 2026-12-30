@@ -120,6 +120,7 @@ app.use('/api/governance',     protect, resolveOrganizationContext, require('./r
 app.use('/api/relationships',  protect, resolveOrganizationContext, requireModuleVisible('relationships'), require('./routes/relationships'));
 app.use('/api/properties',     protect, resolveOrganizationContext, require('./routes/properties'));
 app.use('/api/opportunities',  protect, resolveOrganizationContext, requireModuleVisible(['pipeline', 'feasibility']), require('./routes/opportunities'));
+app.use('/api/pipeline-deals', protect, resolveOrganizationContext, require('./routes/pipelineDeals'));
 app.use('/api/agreements',     protect, resolveOrganizationContext, requireModuleVisible('exec_contracts'), require('./routes/agreements'));
 app.use('/api/underwriting',   protect, resolveOrganizationContext, requireModuleVisible(['feasibility', 'lender_desk']), require('./routes/underwriting'));
 app.use('/api/market-qap',     protect, resolveOrganizationContext, requireModuleVisible('market_qap'), require('./routes/marketQap'));

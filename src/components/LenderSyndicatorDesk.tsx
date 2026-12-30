@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { devosApi } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
+import { AuditLedgerPanel } from './AuditLedgerPanel';
+import { openBankGradeDrawPackagePdf } from '../utils/drawPackageReport';
 
 interface Props {
   onStatus: (msg: string) => void;
@@ -235,7 +237,30 @@ export const LenderSyndicatorDesk: React.FC<Props> = ({ onStatus, onError }) => 
             </select>
           )}
           <button
-            onClick={() => window.print()}
+            onClick={() =>
+              openBankGradeDrawPackagePdf({
+                project: activeProject,
+                latestDraw,
+                waterfallMode,
+                waterfallAllocations,
+                totalSources,
+                committedSources,
+                totalPaid,
+                anticipatedFinalCost,
+                remainingCostToComplete,
+                isInBalance,
+                balanceDelta,
+                totalEligibleBasis,
+                eligibleBasisLines,
+                missingContractsCount,
+                openCorrectionsCount,
+                priorUnconditionalWaiver,
+                titleDateDownClear,
+                billedPct,
+                inspectorPct,
+                retainagePct,
+              })
+            }
             className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" /> Export Draw Package PDF
@@ -547,6 +572,9 @@ export const LenderSyndicatorDesk: React.FC<Props> = ({ onStatus, onError }) => 
           </tbody>
         </table>
       </div>
+
+      {/* 5. IMMUTABLE FINANCIAL AUDIT LEDGER (LENDER / SYNDICATOR / CPA) */}
+      <AuditLedgerPanel showReadiness={false} limit={30} />
     </div>
   );
 };

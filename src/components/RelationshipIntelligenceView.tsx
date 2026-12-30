@@ -8,21 +8,56 @@ import {
   Search, 
   History,
   ArrowLeft,
-  ChevronRight
+  ChevronRight,
+  Plus
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
+import { BRAND } from '../config/brandConfig';
 
 interface RelationshipIntelligenceViewProps {
   organizations: OrganizationRecord[];
   onSelectDealFromOrg?: (dealName: string) => void;
+  onAddOrganization?: (org: OrganizationRecord) => void;
 }
 
 export const RelationshipIntelligenceView: React.FC<RelationshipIntelligenceViewProps> = ({
   organizations,
+  onAddOrganization,
 }) => {
   const [selectedOrgId, setSelectedOrgId] = useState<string>(organizations[0]?.id || '');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileDetailViewActive, setMobileDetailViewActive] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newType, setNewType] = useState<OrganizationRecord['type']>('Faith-Based / Church');
+  const [newCity, setNewCity] = useState('');
+  const [newState, setNewState] = useState('NV');
+  const [newLead, setNewLead] = useState('');
+
+  const handleAddOrgSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !onAddOrganization) return;
+    const created: OrganizationRecord = {
+      id: `crm-${Date.now()}`,
+      name: newName.trim(),
+      type: newType,
+      city: newCity.trim() || 'Las Vegas',
+      state: newState.trim().toUpperCase() || 'NV',
+      relationshipLead: newLead.trim() || 'Development Lead',
+      relationshipStatus: 'Active Partner',
+      keyDecisionMakers: [],
+      meetingHistory: [],
+      stalledDealsHistory: [],
+      knownPropertiesControlled: [],
+      tags: [newType],
+    };
+    onAddOrganization(created);
+    setSelectedOrgId(created.id);
+    setNewName('');
+    setNewCity('');
+    setNewLead('');
+    setShowAddForm(false);
+  };
 
   const filteredOrgs = organizations.filter((org) =>
     org.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -41,22 +76,53 @@ export const RelationshipIntelligenceView: React.FC<RelationshipIntelligenceView
     <div className="space-y-4 sm:space-y-6">
       
       {/* Header */}
-      <div className="pb-3 sm:pb-4 border-b border-slate-800">
-        <div className="flex items-center gap-1.5">
-          <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            Institutional Memory & Sourcing Engine
-          </h2>
-          <InfoTooltip 
-            title="Institutional Relationship Intelligence"
-            content="Enterprise development requires remembering relationships across decades. When a church or city proposal doesn't work out initially, KGDG preserves decision makers, land parcels, meeting notes, and follow-up milestones so institutional trust is never lost in an employee's inbox."
-            badge="Institutional Memory"
-            position="bottom-left"
-          />
+      <div className="pb-3 sm:pb-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              Institutional Memory &amp; Sourcing Engine
+            </h2>
+            <InfoTooltip 
+              title="Institutional Relationship Intelligence"
+              content={`Enterprise development requires remembering relationships across decades. When a church or city proposal doesn't work out initially, ${BRAND.name} preserves decision makers, land parcels, meeting notes, and follow-up milestones in PostgreSQL so institutional trust is never lost in an employee's inbox.`}
+              badge="Institutional Memory"
+              position="bottom-left"
+            />
+          </div>
+          <p className="text-xs text-slate-400 mt-0.5">
+            PostgreSQL-backed partner memory preserving churches, municipalities, CDCs, and land trusts across decades.
+          </p>
         </div>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Preserves relationships with churches, municipalities, and land trusts across decades.
-        </p>
+        {onAddOrganization && (
+          <button
+            type="button"
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Partner Org
+          </button>
+        )}
       </div>
+
+      {showAddForm && (
+        <form onSubmit={handleAddOrgSubmit} className="bg-slate-900 border border-emerald-500/40 rounded-xl p-4 grid sm:grid-cols-5 gap-3 text-xs">
+          <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Partner Organization Name" className="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200" />
+          <select value={newType} onChange={(e) => setNewType(e.target.value as any)} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200">
+            <option>Faith-Based / Church</option>
+            <option>Municipality / City RFP</option>
+            <option>Nonprofit / CDC</option>
+            <option>Direct Owner</option>
+            <option>Broker</option>
+          </select>
+          <input value={newCity} onChange={(e) => setNewCity(e.target.value)} placeholder="City (e.g., Las Vegas)" className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200" />
+          <input value={newState} onChange={(e) => setNewState(e.target.value)} placeholder="ST" maxLength={2} className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 uppercase font-mono" />
+          <input value={newLead} onChange={(e) => setNewLead(e.target.value)} placeholder="Relationship Lead" className="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200" />
+          <div className="sm:col-span-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setShowAddForm(false)} className="px-3 py-1.5 text-slate-400 cursor-pointer">Cancel</button>
+            <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-bold cursor-pointer">Save to PostgreSQL</button>
+          </div>
+        </form>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         

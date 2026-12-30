@@ -5,8 +5,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { Building2, ArrowLeft, LogIn, ArrowRightCircle, Copy, Lock } from 'lucide-react';
-import { initialDeals } from './data/mockDeals';
-import { mockOrganizations } from './data/mockRelationships';
 import { Deal, DealStage, OrganizationRecord } from './types';
 import { Navigation, ActiveView } from './components/Navigation';
 import { ExecutiveSummaryBanner } from './components/ExecutiveSummaryBanner';
@@ -34,7 +32,6 @@ import { calculateTotalUses } from './utils/underwritingCalculators';
 import { loadTenantCriteria, saveTenantCriteria, TenantCriteria } from './utils/tenantCriteria';
 import {
   devosApi,
-  loginLive,
   fileToBase64,
   getStoredToken,
   getStoredUser,
@@ -75,18 +72,21 @@ class WorkspaceErrorBoundary extends React.Component<
   }
 }
 
-// Temporary open walkthrough mode — set to false to re-enable the strict AuthGate
-export const OPEN_ACCESS_MODE = true;
+// Strict Per-User Enterprise Auth Mode — zero hardcoded credentials or guest auto-logins
+export const OPEN_ACCESS_MODE = false;
 // Private Partner Passcode Gate — requires passcode from Darnell (development@dealcycle.co) before viewing site
 export const REQUIRE_ACCESS_PASSCODE = true;
 
-const OPEN_PREVIEW_USER: DevosUser = {
-  id: 'open-preview-user',
-  name: 'Guest Preview',
-  email: 'preview@dealcycle.co',
-  role: 'admin',
-  orgId: 'org-001',
-};
+function normalizeDealRecord(raw: any): Deal {
+  return {
+    ...raw,
+    versions: Array.isArray(raw?.versions) ? raw.versions : [],
+    diligenceItems: Array.isArray(raw?.diligenceItems) ? raw.diligenceItems : [],
+    risks: Array.isArray(raw?.risks) ? raw.risks : [],
+    milestones: Array.isArray(raw?.milestones) ? raw.milestones : [],
+    governanceApprovals: Array.isArray(raw?.governanceApprovals) ? raw.governanceApprovals : [],
+  };
+}
 
 export default function App() {
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -103,8 +103,8 @@ export default function App() {
   const initialFeaturePage = PUBLIC_SEO_PAGES[publicPageParam] ? publicPageParam : '';
   const initialComparePage = publicPageParam === 'compare';
 
-  const [deals, setDeals] = useState<Deal[]>(initialDeals);
-  const [organizations, setOrganizations] = useState<OrganizationRecord[]>(mockOrganizations);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [organizations, setOrganizations] = useState<OrganizationRecord[]>([]);
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
   const [promotingDeal, setPromotingDeal] = useState(false);
   const [globalNotice, setGlobalNotice] = useState('');
@@ -185,20 +185,26 @@ export default function App() {
     }
   }, [showLanding, showWebinar, showPublicIntake, publicFeatureSlug]);
 
-  // In OPEN_ACCESS_MODE, silently connect to the live preview session ONLY AFTER the passcode gate is unlocked
+  // Load durable tenant-scoped Pre-Dev Deals & Partners CRM from PostgreSQL 18 upon authentication
   useEffect(() => {
-    if (!OPEN_ACCESS_MODE || !passcodeUnlocked || getStoredToken()) return;
-    loginLive('admin@kgdg.dev', 'DevOS2026!')
-      .then((res) => {
-        if (res?.user) {
-          setAuthUser(res.user);
-          setRefreshNonce((n) => n + 1);
-        }
-      })
-      .catch(() => {
-        // Offline / static preview fallback — stay open without blocking
-      });
-  }, [passcodeUnlocked]);
+    if (!passcodeUnlocked || !getStoredToken()) {
+      setDeals([]);
+      setOrganizations([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      devosApi.listPipelineDeals().catch(() => ({ deals: [] })),
+      devosApi.listCrmOrganizations().catch(() => ({ organizations: [] })),
+    ]).then(([dealRes, orgRes]) => {
+      if (cancelled) return;
+      setDeals((dealRes?.deals || []).map(normalizeDealRecord));
+      setOrganizations(orgRes?.organizations || []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, passcodeUnlocked, refreshNonce]);
 
   const selectedDeal = deals.find((d) => d.id === selectedDealId) || null;
 
@@ -254,10 +260,49 @@ export default function App() {
 
   const handleUpdateDeal = (updatedDeal: Deal) => {
     setDeals((prev) => prev.map((d) => (d.id === updatedDeal.id ? updatedDeal : d)));
+    if (getStoredToken()) {
+      devosApi.updatePipelineDeal(updatedDeal.id, updatedDeal).catch((err) => {
+        setGlobalNotice(`Could not save deal update to PostgreSQL: ${err?.message || 'Unknown error'}`);
+      });
+    }
   };
 
   const handleUpdateDealStage = (dealId: string, newStage: DealStage) => {
+    const existing = deals.find((d) => d.id === dealId);
+    const updated = existing ? { ...existing, stage: newStage } : null;
     setDeals((prev) => prev.map((d) => (d.id === dealId ? { ...d, stage: newStage } : d)));
+    if (updated && getStoredToken()) {
+      devosApi.updatePipelineDeal(dealId, updated).catch((err) => {
+        setGlobalNotice(`Could not save stage change to PostgreSQL: ${err?.message || 'Unknown error'}`);
+      });
+    }
+  };
+
+  const handleDeleteDeal = async (dealId: string) => {
+    const target = deals.find((d) => d.id === dealId);
+    setDeals((prev) => prev.filter((d) => d.id !== dealId));
+    setSelectedDealId(null);
+    if (getStoredToken()) {
+      try {
+        await devosApi.deletePipelineDeal(dealId);
+        setGlobalNotice(`Deleted "${target?.name || dealId}" permanently from PostgreSQL and recorded audit entry.`);
+      } catch (err: any) {
+        setGlobalNotice(`Delete failed: ${err?.message || 'Unknown error'}`);
+        setRefreshNonce((n) => n + 1);
+      }
+    }
+  };
+
+  const handleAddOrganization = async (org: OrganizationRecord) => {
+    setOrganizations((prev) => [org, ...prev]);
+    if (getStoredToken()) {
+      try {
+        await devosApi.saveCrmOrganization(org);
+        setGlobalNotice(`Saved partner "${org.name}" to PostgreSQL Relationship Intelligence.`);
+      } catch (err: any) {
+        setGlobalNotice(`Could not save partner: ${err?.message || 'Unknown error'}`);
+      }
+    }
   };
 
   // Graduate any Pre-Dev Deal straight into an Active Execution Project in PostgreSQL
@@ -295,6 +340,7 @@ export default function App() {
 
     if (!getStoredToken()) return;
     try {
+      await devosApi.createPipelineDeal(newDeal);
       const created = await devosApi.createOpportunity({
         name: newDeal.name,
         code: newDeal.code,
@@ -470,6 +516,7 @@ export default function App() {
 
     if (!getStoredToken()) return;
     try {
+      await devosApi.createPipelineDeal(newDeal);
       const created = await devosApi.createOpportunity({
         name: submission.name,
         code: newDeal.code,
@@ -625,9 +672,9 @@ export default function App() {
     );
   }
 
-  // STRICT ENTERPRISE AUTH GATE: Bypassed while OPEN_ACCESS_MODE is true (flip flag to re-enable)
-  const effectiveUser = authUser || (OPEN_ACCESS_MODE ? OPEN_PREVIEW_USER : null);
-  const isAuthenticated = OPEN_ACCESS_MODE || Boolean(authUser && getStoredToken());
+  // STRICT ENTERPRISE AUTH GATE: Real per-user JWT authentication required (zero demo auto-login)
+  const effectiveUser = authUser;
+  const isAuthenticated = Boolean(authUser && getStoredToken());
   if (!isAuthenticated) {
     return (
       <AuthGate
@@ -735,6 +782,7 @@ export default function App() {
                   deal={selectedDeal}
                   onBack={() => setSelectedDealId(null)}
                   onUpdateDeal={handleUpdateDeal}
+                  onDeleteDeal={handleDeleteDeal}
                   currentUserRole={authUser?.role || 'VP Acquisitions'}
                   minUnits={tenantCriteria.minUnits}
                 />
@@ -799,7 +847,7 @@ export default function App() {
                 />
               </div>
             ) : activeView === 'relationships' ? (
-              <RelationshipIntelligenceView organizations={organizations} />
+              <RelationshipIntelligenceView organizations={organizations} onAddOrganization={handleAddOrganization} />
             ) : activeView === 'institutional_memory' ? (
               <InstitutionalMemoryView deals={deals} onSelectDeal={(deal) => setSelectedDealId(deal.id)} />
             ) : activeView === 'help_guide' ? (

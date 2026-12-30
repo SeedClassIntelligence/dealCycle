@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, LogIn, UserPlus, ArrowLeft, ShieldCheck, CheckCircle2, AlertTriangle, Send } from 'lucide-react';
 import { devosApi, loginLive, signupOrganizationLive, DevosUser } from '../utils/devosApi';
+import { BRAND } from '../config/brandConfig';
 
 interface AuthGateProps {
   initialInviteToken?: string;
@@ -100,10 +101,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold text-white">DealCycle</span>
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">.co</span>
+                <span className="text-sm font-bold text-white">{BRAND.fullName}</span>
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">{BRAND.badge}</span>
               </div>
-              <span className="text-[9px] text-slate-400 uppercase tracking-wider block">Development OS</span>
+              <span className="text-[9px] text-slate-400 uppercase tracking-wider block">{BRAND.tagline}</span>
             </div>
           </button>
 
@@ -121,13 +122,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 shadow-2xl space-y-5">
           <div className="space-y-1.5 text-center">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono uppercase">
-              <ShieldCheck className="w-3.5 h-3.5" /> Authenticated Multi-Tenant Access
+              <ShieldCheck className="w-3.5 h-3.5" /> {BRAND.singleTenant ? 'Private Single-Tenant Authentication' : 'Authenticated Multi-Tenant Access'}
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
               {mode === 'login'
-                ? 'Sign In to DealCycle'
+                ? `Sign In to ${BRAND.name}`
                 : mode === 'signup'
-                ? 'Create Your DealCycle Account'
+                ? `Create Your ${BRAND.name} Account`
                 : 'Accept Team Invitation'}
             </h1>
             <p className="text-xs text-slate-400">
@@ -139,8 +140,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </p>
           </div>
 
-          {/* 3-Tab Mode Switcher */}
-          <div className="grid grid-cols-3 gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1 text-[11px]">
+          {/* Mode Switcher (hides public Sign Up on private Single-Tenant editions) */}
+          <div className={`grid ${BRAND.singleTenant ? 'grid-cols-2' : 'grid-cols-3'} gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1 text-[11px]`}>
             <button
               type="button"
               onClick={() => { setMode('login'); setError(''); }}
@@ -150,15 +151,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             >
               Sign In
             </button>
-            <button
-              type="button"
-              onClick={() => { setMode('signup'); setError(''); }}
-              className={`py-2 rounded-lg font-semibold cursor-pointer transition-colors ${
-                mode === 'signup' ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Sign Up
-            </button>
+            {!BRAND.singleTenant && (
+              <button
+                type="button"
+                onClick={() => { setMode('signup'); setError(''); }}
+                className={`py-2 rounded-lg font-semibold cursor-pointer transition-colors ${
+                  mode === 'signup' ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Sign Up
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { setMode('accept_invite'); setError(''); }}

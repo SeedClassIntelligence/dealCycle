@@ -5,6 +5,7 @@ import { WorkspaceSetupPanel } from './WorkspaceSetupPanel';
 import { AdminWebinarFunnelPanel } from './AdminWebinarFunnelPanel';
 import { AdminMarginMeterPanel } from './AdminMarginMeterPanel';
 import { RoleVisibilityMatrixPanel } from './RoleVisibilityMatrixPanel';
+import { AuditLedgerPanel } from './AuditLedgerPanel';
 import { EffectiveVisibilityPolicy, INVITE_ROLE_OPTIONS } from '../config/roleVisibility';
 
 interface Props {
@@ -299,6 +300,8 @@ export const AdminPage: React.FC<Props> = ({
             </div>
           </div>
         )}
+        {/* Immutable Security, Compliance & Infrastructure Readiness Ledger */}
+        <AuditLedgerPanel showReadiness={true} limit={40} />
       </div>
     );
   }

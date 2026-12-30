@@ -34,7 +34,8 @@ import {
   Scale,
   Landmark,
   BadgeAlert,
-  ChevronRight
+  ChevronRight,
+  Trash2
 } from 'lucide-react';
 import { InfoTooltip, SectionGuide } from './InfoTooltip';
 
@@ -42,6 +43,7 @@ interface DealDetailViewProps {
   deal: Deal;
   onBack: () => void;
   onUpdateDeal: (updatedDeal: Deal) => void;
+  onDeleteDeal?: (dealId: string) => void;
   currentUserRole: string;
   minUnits?: number | null;
 }
@@ -61,10 +63,12 @@ export const DealDetailView: React.FC<DealDetailViewProps> = ({
   deal,
   onBack,
   onUpdateDeal,
+  onDeleteDeal,
   currentUserRole,
   minUnits = null,
 }) => {
   const [activeTab, setActiveTab] = useState<TabKey>('feasibility');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Local state for interactive editing of current deal
   const [currentDeal, setCurrentDeal] = useState<Deal>(deal);
@@ -208,6 +212,37 @@ export const DealDetailView: React.FC<DealDetailViewProps> = ({
 
         {/* Governance Controls & Stage Advance */}
         <div className="flex flex-wrap items-center gap-2 pt-1 lg:pt-0">
+          {onDeleteDeal && (
+            confirmDelete ? (
+              <div className="flex items-center gap-1.5 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2.5 py-1.5 text-xs">
+                <span className="text-rose-200 font-semibold">Delete permanently?</span>
+                <button
+                  type="button"
+                  onClick={() => onDeleteDeal(currentDeal.id)}
+                  className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white font-bold cursor-pointer"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 text-xs flex items-center gap-1 cursor-pointer min-h-[42px]"
+                title="Delete deal from PostgreSQL"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )
+          )}
           {/* Decision Status Dropdown */}
           <div className="flex-1 sm:flex-initial flex items-center justify-between sm:justify-start gap-1.5 bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg text-xs min-h-[42px]">
             <div className="flex items-center gap-1">

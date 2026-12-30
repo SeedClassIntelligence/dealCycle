@@ -10,6 +10,7 @@ const router = express.Router();
 const { signToken, protect } = require('../middleware/auth');
 const authRepo = require('../db/repositories/auth.repo');
 const securityRepo = require('../db/repositories/security.repo');
+const { recordAuditEvent } = require('../db/repositories/audit.repo');
 const { query, transaction } = require('../db/pool');
 
 // ── POST /api/auth/login ───────────────────────
@@ -28,6 +29,18 @@ router.post('/login', async (req, res) => {
     const isValid = await bcrypt.compare(password, passwordToCheck);
 
     if (!user || !isValid || !user.active) {
+      if (user?.orgId) {
+        recordAuditEvent({
+          organizationId: user.orgId,
+          actorUserId: user.id,
+          eventType: 'USER_LOGIN_FAILED',
+          entityType: 'user',
+          entityId: user.id,
+          newState: { email },
+          correlationId: req.correlationId,
+          ipAddress: req.ip || req.headers['x-forwarded-for'] || null,
+        }).catch(() => {});
+      }
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
@@ -35,12 +48,28 @@ router.post('/login', async (req, res) => {
     const selected = memberships.find(m => m.organizationId === user.orgId) || memberships[0] || null;
     const token = signToken({ ...user, orgId: selected?.organizationId || null });
 
+    if (selected?.organizationId) {
+      recordAuditEvent({
+        organizationId: selected.organizationId,
+        actorUserId: user.id,
+        actorMembershipId: selected.id || null,
+        actorRole: selected.roleId || user.role || null,
+        eventType: 'USER_LOGIN',
+        entityType: 'user',
+        entityId: user.id,
+        newState: { email: user.email },
+        correlationId: req.correlationId,
+        ipAddress: req.ip || req.headers['x-forwarded-for'] || null,
+      }).catch(() => {});
+    }
+
     res.json({
       token,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: selected?.roleId || user.role || 'member',
         orgId: selected?.organizationId || null,
       },
     });
@@ -186,6 +215,19 @@ router.post('/change-password', protect, async (req, res) => {
 
     const newHash = await bcrypt.hash(newPassword, 12);
     await authRepo.updatePassword(user.id, newHash);
+
+    if (user.orgId) {
+      recordAuditEvent({
+        organizationId: user.orgId,
+        actorUserId: user.id,
+        actorRole: user.role || null,
+        eventType: 'PASSWORD_CHANGED',
+        entityType: 'user',
+        entityId: user.id,
+        correlationId: req.correlationId,
+        ipAddress: req.ip || req.headers['x-forwarded-for'] || null,
+      }).catch(() => {});
+    }
 
     res.json({ success: true, message: 'Password updated' });
 
