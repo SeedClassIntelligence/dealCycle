@@ -315,7 +315,9 @@ export const DealListPipeline: React.FC<DealListPipelineProps> = ({
                     {/* Header line: Code & Stage */}
                     <div className="flex items-center justify-between text-xs mb-2 gap-2">
                       <div className="flex items-center gap-1.5 sm:gap-2 truncate">
-                        <span className="font-mono text-slate-400 shrink-0 text-[11px] sm:text-xs">{deal.code}</span>
+                        <span className="font-mono text-slate-400 shrink-0 text-[11px] sm:text-xs">
+                          {BRAND.singleTenant ? deal.code : deal.code.replace(/^KGDG-/i, 'DC-')}
+                        </span>
                         <span className="text-slate-600">·</span>
                         <span className="text-emerald-400 font-medium truncate text-[11px] sm:text-xs">{deal.sourceType}</span>
                       </div>

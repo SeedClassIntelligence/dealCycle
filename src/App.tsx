@@ -740,7 +740,7 @@ export default function App() {
               </div>
             ) : activeView === 'funnel' ? (
               <DealCycleFunnel
-                dealsCount={deals.filter((d) => !['passed', 'dead', 'archived'].includes(d.stage)).length}
+                dealsCount={deals.filter((d) => !['declined', 'no_go', 'completed'].includes(d.stage)).length}
                 onNavigate={navigateTo}
                 onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
               />

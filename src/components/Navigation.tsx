@@ -29,6 +29,7 @@ import {
   HelpCircle,
   Camera,
   Eye,
+  Sparkles,
 } from 'lucide-react';
 import { DevosUser } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
@@ -75,7 +76,7 @@ interface NavigationProps {
 
 const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string }> = {
   funnel: {
-    label: 'DealCycle Funnel (Guided Lifecycle)',
+    label: 'DealCycle Funnel',
     badge: 'Command Map',
     help: 'Step-by-step guided funnel connecting every stage of real estate development — switch between the 6-Step Developer Funnel and the 4-Step Lender / Syndicator / CPA Funnel.',
   },
@@ -85,12 +86,12 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'High-level command view of every active real estate development project in your organization, including total units, budget, phase progress, and active risk alerts.',
   },
   pipeline: {
-    label: 'Deal Pipeline (Pre-Development)',
+    label: 'Deal Pipeline',
     badge: 'Pre-Closing',
     help: 'Track incoming land deals and acquisitions before closing. Underwrite each opportunity in Feasibility, collect documents, and click "Promote to Project" when a deal closes.',
   },
   feasibility: {
-    label: 'Feasibility Studio & Pencil Test',
+    label: 'Feasibility Studio',
     badge: 'Underwriting',
     help: 'Deterministic LIHTC and development underwriting calculator. Adjust unit mix, hard costs, tax credit pricing, and debt terms to see instantly whether a deal PENCILS or needs gap funding.',
   },
@@ -100,17 +101,17 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Live US Census ACS tract demographics, HUD AMI rent discounts, lease-up absorption, Property Management PUPM sign-off, upload-any-state QAP analyzer, and multi-funding regulatory conflict checks.',
   },
   renderings: {
-    label: 'Renderings & Site Plans Studio',
+    label: 'Renderings Studio',
     badge: 'Cycle Vision',
     help: 'Upload 2D site plans, blueprints, or elevations and generate multi-angle architectural renderings (aerial, street frontage, courtyard day/dusk, clubhouse, elevations) for city council & investor decks.',
   },
   relationships: {
-    label: 'Partners & Relationship Intelligence',
+    label: 'Partners & CRM',
     badge: 'Sourcing CRM',
     help: 'Track landowner, faith-based, municipal, broker, and syndicator relationships, key decision makers, meeting history, and controlled parcels.',
   },
   institutional_memory: {
-    label: 'Post-Mortem & Institutional Memory',
+    label: 'Institutional Memory',
     badge: 'Historical Calibration',
     help: 'Review historical underwriting accuracy, stalled/declined deal lessons, and cost calibration benchmarks so your team never repeats past mistakes.',
   },
@@ -130,12 +131,12 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Track every municipal permit from Draft through Plan Check, Corrections, and Approved. Log and resolve city plan-check correction items directly in PostgreSQL.',
   },
   exec_contracts: {
-    label: 'Contracts & Pre-Dev Agreements',
+    label: 'Contracts & Agreements',
     badge: 'Legal Hub',
     help: 'Unified legal workspace combining Active Project Contracts (executing a contract automatically unblocks linked SOW tasks) with Pre-Dev Agreements, e-signatures, and the 30-Party Obligations tracker.',
   },
   exec_capital: {
-    label: 'Capital Stack, ACR & Lender Draws',
+    label: 'Capital & Draws',
     badge: 'Construction Finance',
     help: 'Manage Sources & Uses, live Anticipated Cost Report (ACR) budget lines, Change Orders, and Lender Draw requests with hard Lien Waiver and budget overrun compliance gates.',
   },
@@ -145,7 +146,7 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Project-scoped channels for developers, architects, engineers, and lenders. Comments posted inside SOW Task modals are automatically logged here for a unified audit trail.',
   },
   exec_documents: {
-    label: 'Documents & Blueprint Vault',
+    label: 'Documents Vault',
     badge: 'Revision Control',
     help: 'Revision-controlled blueprint and document vault with Smart Intake auto-classification (sheet numbers like A-101/C-201, discipline tags, and version history).',
   },
@@ -155,7 +156,7 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Real-time deterministic risk monitor scanning your active project for blocked SOW tasks, missing contracts, open city permit corrections, and approaching capital deadlines.',
   },
   exec_workforce: {
-    label: 'Workforce & CDC Impact Program',
+    label: 'Workforce & CDC Impact',
     badge: 'Optional Module',
     help: 'Optional development-aligned workforce & CHW support module: 7-gate launch, 240-hour classroom curriculum, GC Helper Model daily hours & competencies, strict 3-record privacy firewall, HUD Section 3 tracking, and multi-site continuity.',
   },
@@ -165,12 +166,12 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Dedicated institutional review workspace for Construction Banks, LIHTC Syndicators, and Cost-Cert CPAs: Loan-in-Balance testing, Equity-First vs. Pari Passu draw waterfalls, 4-point compliance gates, Inspector % variance, LIHTC Eligible Basis, and Draw Approve/Holdback/Return.',
   },
   automations: {
-    label: 'Automations, Invoices & Templates',
+    label: 'Automations & E-Sign',
     badge: 'Role Toolbox',
     help: 'Dedicated hub for 1-click role-based workflow automations (plus n8n/webhook bridge), in-platform vendor invoice circulation with duplicate-bill protection, QuickBooks/Yardi CSV export, and ready-to-use development templates.',
   },
   admin_team: {
-    label: 'Team Admin (Organization)',
+    label: 'Team & Role Admin',
     badge: 'Tenant Admin',
     help: 'Scoped strictly to YOUR organization. Invite internal PMs, architects, engineers, and lenders, manage roles, and control who can access your organization’s projects.',
   },
@@ -180,7 +181,7 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
     help: 'Platform-wide God View above all tenants. Provision and monitor every client organization on DealCycle, configure tenant onboarding, RACI matrices, approval chains, and inspect cross-platform analytics.',
   },
   help_guide: {
-    label: 'Help Center & Platform Guide',
+    label: 'Help Center',
     badge: 'Self-Service Docs',
     help: 'Searchable step-by-step guides, role-based quick-start paths, Cycle Audio walkthroughs, and FAQs for every module.',
   },
@@ -377,6 +378,14 @@ export const Navigation: React.FC<NavigationProps> = ({
             </div>
             <button
               type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('dealcycle:open-cycle'))}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              title="Open Cycle — Built-in DealCycle AI Agent"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Ask Cycle AI
+            </button>
+            <button
+              type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('dealcycle:open-feedback'))}
               className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-amber-300 text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               title="Submit a Suggestion or Bug Fix to Darnell"
@@ -444,7 +453,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             )}
 
             <h1 className="text-xs sm:text-sm font-semibold text-white truncate">
-              {activeView === 'funnel' ? `${BRAND.funnelLabel} (Guided Lifecycle)` : activeMeta.label}
+              {activeView === 'funnel' ? BRAND.funnelLabel : activeMeta.label}
             </h1>
             <InfoTooltip
               title={activeMeta.label}

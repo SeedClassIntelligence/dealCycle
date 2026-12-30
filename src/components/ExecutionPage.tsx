@@ -883,8 +883,20 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                           </span>
                           <span className="truncate">{t.partner || 'Unassigned'}</span>
                         </div>
-                        <span className={`font-semibold shrink-0 ${t.contractStatus === 'missing' ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          {t.contractStatus === 'missing' ? '✕ No Contract' : '✓ Executed'}
+                        <span
+                          className={`font-semibold shrink-0 ${
+                            t.contractStatus === 'missing'
+                              ? 'text-rose-400'
+                              : t.contractStatus === 'pending'
+                              ? 'text-amber-300'
+                              : 'text-emerald-400'
+                          }`}
+                        >
+                          {t.contractStatus === 'missing'
+                            ? '✕ No Contract'
+                            : t.contractStatus === 'pending'
+                            ? '◷ Pending'
+                            : '✓ Executed'}
                         </span>
                       </div>
                       {t.status === 'blocked' && (
@@ -910,9 +922,17 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                   <div className="flex gap-2 mt-2">
                     <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px] font-semibold uppercase">{selectedTask.discipline || 'General'}</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                      selectedTask.contractStatus === 'missing' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'
+                      selectedTask.contractStatus === 'missing'
+                        ? 'bg-rose-500/15 text-rose-300'
+                        : selectedTask.contractStatus === 'pending'
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-300'
                     }`}>
-                      {selectedTask.contractStatus === 'missing' ? '✕ Contract Missing' : '✓ Contract Executed'}
+                      {selectedTask.contractStatus === 'missing'
+                        ? '✕ Contract Missing'
+                        : selectedTask.contractStatus === 'pending'
+                        ? '◷ Contract Pending'
+                        : '✓ Contract Executed'}
                     </span>
                   </div>
                 </div>

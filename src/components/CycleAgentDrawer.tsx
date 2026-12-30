@@ -49,6 +49,12 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener('dealcycle:open-cycle', onOpen);
+    return () => window.removeEventListener('dealcycle:open-cycle', onOpen);
+  }, []);
+
+  useEffect(() => {
     if (!open || !getStoredToken()) return;
     devosApi
       .getCycleModels()
@@ -263,11 +269,11 @@ export const CycleAgentDrawer: React.FC<Props> = ({ activeView, dealsCount, onNa
 
   return (
     <>
-      {/* Floating "Ask Cycle" Launcher Button */}
+      {/* Floating "Ask Cycle" Launcher Button (mobile only; desktop docks cleanly in sidebar footer to never overlap page content) */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs shadow-2xl shadow-emerald-950/60 flex items-center gap-2 cursor-pointer transition-transform hover:scale-105"
+          className="lg:hidden fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs shadow-2xl shadow-emerald-950/60 flex items-center gap-1.5 cursor-pointer transition-transform hover:scale-105"
           title="Open Cycle — Built-in DealCycle AI Agent"
         >
           <Sparkles className="w-4 h-4" />

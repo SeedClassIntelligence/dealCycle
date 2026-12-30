@@ -955,7 +955,7 @@ export const AutomationsTemplatesPage: React.FC<Props> = ({ onStatus, onError })
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-slate-400">
-              Native ESIGN/UETA e-signatures built directly into DealCycle (\$0/mo) — typed or drawn signature, IP + UTC timestamp, cryptographic SHA-256 seal, and printable certificate.
+              Native ESIGN/UETA e-signatures built directly into DealCycle ($0/mo) — typed or drawn signature, IP + UTC timestamp, cryptographic SHA-256 seal, and printable certificate.
             </div>
             <button
               onClick={() => setShowNewSig(!showNewSig)}

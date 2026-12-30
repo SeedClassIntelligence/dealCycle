@@ -244,8 +244,8 @@ export const AdminPage: React.FC<Props> = ({
                   <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap">{m.projects || 'All Projects'}</td>
                   <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">Today</td>
                   <td className="py-3.5 px-4">
-                    <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase">
-                      {m.status || 'Active'}
+                    <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">
+                      {(m.status || 'Active').replace(/^\w/, (ch: string) => ch.toUpperCase())}
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
