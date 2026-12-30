@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MessageSquarePlus, X, Send, Bug, Lightbulb, Mail, CheckCircle2 } from 'lucide-react';
 import { ActiveView } from './Navigation';
 import { devosApi, DevosUser } from '../utils/devosApi';
@@ -12,6 +12,13 @@ const OWNER_EMAIL = 'development@dealcycle.co';
 
 export const FeedbackWidget: React.FC<Props> = ({ activeView, user }) => {
   const [open, setOpen] = useState(false);
+
+  // Triggered cleanly from the sidebar footer so no floating button ever overlaps tables or buttons
+  useEffect(() => {
+    const handler = () => setOpen(true);
+    window.addEventListener('dealcycle:open-feedback', handler);
+    return () => window.removeEventListener('dealcycle:open-feedback', handler);
+  }, []);
   const [kind, setKind] = useState<'TEAM_FEEDBACK' | 'BUG_REPORT'>('TEAM_FEEDBACK');
   const [priority, setPriority] = useState<'Normal' | 'High / Blocker' | 'Low'>('Normal');
   const [senderName, setSenderName] = useState(user?.name || '');
@@ -81,17 +88,6 @@ export const FeedbackWidget: React.FC<Props> = ({ activeView, user }) => {
 
   return (
     <>
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-36 z-50 px-3.5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 hover:text-amber-200 font-bold text-xs shadow-2xl flex items-center gap-1.5 cursor-pointer transition-transform hover:scale-105"
-          title="Submit a Suggestion or Bug Fix to Darnell"
-        >
-          <MessageSquarePlus className="w-3.5 h-3.5" />
-          <span>Feedback / Bug</span>
-        </button>
-      )}
-
       {open && (
         <div className="fixed bottom-5 right-5 z-50 w-[370px] max-w-[calc(100vw-24px)] bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden text-xs">
           {/* Header */}

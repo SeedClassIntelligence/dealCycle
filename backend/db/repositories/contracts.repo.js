@@ -12,6 +12,9 @@ function mapRow(r) {
     id: r.id,
     projectId: r.project_id,
     partnerId: r.partner_id,
+    partner: r.partner_name || r.type || 'Assigned Partner',
+    partnerName: r.partner_name || null,
+    role: r.partner_role || 'Partner',
     type: r.type,
     status: r.status,
     value: r.value !== null ? Number(r.value) : null,
@@ -23,19 +26,30 @@ function mapRow(r) {
 }
 
 async function getAll(projectId = null, organizationId) {
-  let sql = 'SELECT contracts.* FROM contracts JOIN projects ON projects.id = contracts.project_id WHERE projects.organization_id = $1';
+  let sql = `
+    SELECT contracts.*, partners.name AS partner_name, partners.role AS partner_role
+    FROM contracts
+    JOIN projects ON projects.id = contracts.project_id
+    LEFT JOIN partners ON partners.id = contracts.partner_id
+    WHERE projects.organization_id = $1
+  `;
   const params = [organizationId];
   if (projectId) {
-    sql += ' AND project_id = $2';
+    sql += ' AND contracts.project_id = $2';
     params.push(projectId);
   }
-  sql += ' ORDER BY id ASC';
+  sql += ' ORDER BY contracts.id ASC';
   const { rows } = await query(sql, params);
   return rows.map(mapRow);
 }
 
 async function getById(id) {
-  const { rows } = await query('SELECT * FROM contracts WHERE id = $1', [id]);
+  const { rows } = await query(
+    `SELECT contracts.*, partners.name AS partner_name, partners.role AS partner_role
+     FROM contracts LEFT JOIN partners ON partners.id = contracts.partner_id
+     WHERE contracts.id = $1`,
+    [id]
+  );
   return mapRow(rows[0]);
 }
 

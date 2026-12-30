@@ -187,13 +187,11 @@ const VIEW_META: Record<ActiveView, { label: string; help: string; badge: string
 };
 
 function userInitials(user: DevosUser | null): string {
-  const src = user?.name || user?.email || 'DC';
-  return src
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .map((w) => w[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
+  const raw = (user?.name || user?.email || 'DC').replace(/\([^)]*\)/g, '').trim();
+  const words = raw.split(/[\s@.]+/).filter((w) => /[A-Za-z0-9]/.test(w));
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  if (words.length === 1 && words[0].length >= 2) return words[0].slice(0, 2).toUpperCase();
+  return (words[0]?.[0] || 'D').toUpperCase();
 }
 
 export const Navigation: React.FC<NavigationProps> = ({
@@ -378,6 +376,14 @@ export const Navigation: React.FC<NavigationProps> = ({
               </div>
             </div>
             <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('dealcycle:open-feedback'))}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-amber-300 text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              title="Submit a Suggestion or Bug Fix to Darnell"
+            >
+              <MessageSquare className="w-3 h-3 text-amber-400/80" /> Send Feedback / Bug
+            </button>
+            <button
               onClick={onSignOut}
               className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
@@ -417,10 +423,10 @@ export const Navigation: React.FC<NavigationProps> = ({
       {/* Ultra-Clean Top Bar with Contextual Help Tooltip */}
       <header className="sticky top-0 z-30 lg:pl-60 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
         <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"
+              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
@@ -429,17 +435,16 @@ export const Navigation: React.FC<NavigationProps> = ({
             {previousView && onGoBack && (
               <button
                 onClick={onGoBack}
-                className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-emerald-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-                title={`Return to ${VIEW_META[previousView].label}`}
+                className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-slate-300 hover:text-emerald-300 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                title={`Back to ${VIEW_META[previousView].label}`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Back to {VIEW_META[previousView].label.split(' (')[0]}</span>
-                <span className="sm:hidden">Back</span>
+                <span>Back</span>
               </button>
             )}
 
-            <h1 className="text-xs sm:text-sm font-semibold text-slate-200 truncate">
-              {activeMeta.label}
+            <h1 className="text-xs sm:text-sm font-semibold text-white truncate">
+              {activeView === 'funnel' ? `${BRAND.funnelLabel} (Guided Lifecycle)` : activeMeta.label}
             </h1>
             <InfoTooltip
               title={activeMeta.label}

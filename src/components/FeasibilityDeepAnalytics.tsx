@@ -50,7 +50,8 @@ function fmtUsd(n: number) {
   return `${sign}$${Math.round(Math.abs(n)).toLocaleString()}`;
 }
 
-// Deterministic LIHTC engine mirroring backend underwriting math for instant sensitivity & twin modeling
+// Deterministic LIHTC engine mirroring backend/services/feasibilityEngine.js 1-to-1
+// so Top Pencil Test Scorecard, Sensitivity, and 6-Check Compliance Test match penny-for-penny.
 function computeLihtcModel(opts: {
   n1: number;
   n2: number;
@@ -65,79 +66,112 @@ function computeLihtcModel(opts: {
   landCost?: number;
   land?: number;
   annualCreditCap?: number | null;
+  [key: string]: any;
 }) {
-  const units = Math.max(1, Math.round(opts.n1 + opts.n2));
-  const sf1 = 598;
-  const sf2 = 884;
-  const nra = opts.n1 * sf1 + opts.n2 * sf2;
-  const gsf = nra * 1.15;
+  const n1 = Number(opts.n1 ?? 0);
+  const n2 = Number(opts.n2 ?? 0);
+  const units = Math.max(1, Math.round(n1 + n2));
+  const sf1 = Number(opts.sf1 ?? 598);
+  const sf2 = Number(opts.sf2 ?? 884);
+  const nra = n1 * sf1 + n2 * sf2;
+  const gsf = nra * Number(opts.grossFactor ?? 1.15);
 
-  const land = opts.landCost || 0;
-  const hardCost = gsf * opts.hardPSF;
-  const siteWork = units * 20588; // ~$4.2M on 204u
-  const contingency = hardCost * 0.05;
-  const archEng = hardCost * 0.05;
-  const permits = units * 16500;
-  const softLegal = units * 12500;
-  const constInterest = hardCost * 0.075;
-  const reserves = units * 9500;
+  const vertical = gsf * Number(opts.hardPSF);
+  const siteWork = Number(opts.sitePerUnit ?? 20000) * units;
+  const hardSub = vertical + siteWork;
+  const hardCost = hardSub * (1 + Number(opts.hardCont ?? 0.05));
+  const archEng = hardCost * Number(opts.aePct ?? 0.05);
+  const feesGross = Number(opts.feesPerUnit ?? 14000) * units;
+  const fees = feesGross * (1 - Number(opts.feeReimb ?? 0.10));
+  const misc = hardCost * Number(opts.miscPct ?? 0.06);
+  const preFin = hardCost + archEng + fees + misc;
+  const fin = preFin * Number(opts.finPct ?? 0.12);
+  const reserves = Number(opts.reservePerUnit ?? 5000) * units;
+  const landRaw = Number(opts.land ?? opts.landCost ?? 0);
+  const baseProrate = Number(opts.baseUnitsForLandProration || units);
+  const land = landRaw * (units / baseProrate);
+  const preFee = land + hardCost + archEng + fees + misc + fin + reserves;
+  const devFee = preFee * Number(opts.devFeePct ?? 0.15);
+  const tdc = preFee + devFee;
 
-  const subtotalBeforeFee =
-    land + hardCost + siteWork + contingency + archEng + permits + softLegal + constInterest + reserves;
-  const devFee = (subtotalBeforeFee - land) * opts.devFeePct;
-  const tdc = subtotalBeforeFee + devFee;
-
-  // Eligible basis excludes land & reserves
-  const eligibleBasis = Math.max(0, tdc - land - reserves);
+  const tiers =
+    Array.isArray(opts.tiers) && opts.tiers.length > 0
+      ? opts.tiers
+      : [{ amiPct: 60, share: 1.0, isMarket: false }];
+  const appFrac = tiers.reduce((acc: number, t: any) => acc + (t.isMarket ? 0 : Number(t.share || 0)), 0);
+  const nonElig = Number(opts.nonElig ?? 0.04);
+  const eligibleBasis = Math.max(0, tdc - land - reserves - tdc * nonElig);
   const boostedBasis = opts.boost ? eligibleBasis * 1.3 : eligibleBasis;
-  const rawAnnualCredits = boostedBasis * opts.creditRate;
+  const rawAnnualCredits = boostedBasis * appFrac * Number(opts.creditRate);
   const annualCredits =
-    opts.annualCreditCap && opts.annualCreditCap > 0
-      ? Math.min(rawAnnualCredits, opts.annualCreditCap)
+    opts.annualCreditCap && Number(opts.annualCreditCap) > 0
+      ? Math.min(rawAnnualCredits, Number(opts.annualCreditCap))
       : rawAnnualCredits;
-  const equity = annualCredits * 10 * opts.price;
+  const equity = annualCredits * 10 * Number(opts.price);
 
-  // NOI at 60% AMI (1BR $1,068 / 2BR $1,281 gross less utility & 5% vac, $4,500/u opex ex-tax)
-  const gpr = (opts.n1 * 1068 + opts.n2 * 1281) * 12;
-  const egi = gpr * 0.95;
-  const opex = units * 4500;
+  // Income, OpEx & Debt Sizing matching backend feasibilityEngine.js
+  const ami = Number(opts.ami ?? 94900);
+  const ua1 = Number(opts.ua1 ?? 90);
+  const ua2 = Number(opts.ua2 ?? 120);
+  const marketRent1 = Number(opts.marketRent1 ?? 1325);
+  const marketRent2 = Number(opts.marketRent2 ?? 1640);
+  let gpr = 0;
+  for (const t of tiers) {
+    const share = Number(t.share || 0);
+    let r1: number;
+    let r2: number;
+    if (t.isMarket) {
+      r1 = marketRent1;
+      r2 = marketRent2;
+    } else {
+      const amiPct = Number(t.amiPct) / 100;
+      r1 = (ami * 0.75 * amiPct * 0.30) / 12 - ua1;
+      r2 = (ami * 0.90 * amiPct * 0.30) / 12 - ua2;
+    }
+    gpr += (n1 * share * r1 + n2 * share * r2) * 12;
+  }
+  const vacancy = Number(opts.vacancy ?? 0.07);
+  const otherIncome = Number(opts.otherIncome ?? 25);
+  const egi = gpr * (1 - vacancy) + units * otherIncome * 12;
+  const taxEx = opts.taxEx !== undefined ? Boolean(opts.taxEx) : true;
+  const taxPer = Number(opts.tax ?? 1100) * (1 - (taxEx ? appFrac : 0));
+  const opex = units * (Number(opts.opexPerUnit ?? 4700) + taxPer);
   const noi = Math.max(0, egi - opex);
 
-  // Permanent debt sized by DSCR
-  const annualDebtService = noi / Math.max(1.05, opts.dscr);
-  const r = opts.rate / 12;
-  const n = Math.max(12, opts.amort * 12);
-  const permLoan =
-    r > 0
-      ? (annualDebtService / 12) * ((1 - Math.pow(1 + r, -n)) / r)
-      : annualDebtService * opts.amort;
+  const r = Number(opts.rate) / 12;
+  const n = Math.max(12, Number(opts.amort) * 12);
+  const k = r === 0 ? 1 / Number(opts.amort) : (12 * r) / (1 - Math.pow(1 + r, -n));
+  const permLoan = Math.max(0, noi / Math.max(1.05, Number(opts.dscr)) / k);
 
-  const gapBeforeDeferral = tdc - (equity + permLoan);
-  const deferredFeeCap = devFee * 0.5;
+  const otherSources = Number(opts.otherSources ?? 0);
+  const gapBeforeDeferral = tdc - equity - permLoan - otherSources;
+  const defPct = Number(opts.defPct ?? 0.5);
+  const deferredFeeCap = devFee * defPct;
   const gapAfterDeferral = gapBeforeDeferral - deferredFeeCap;
   const bondAt25 = (tdc - reserves) * 0.25;
   const bondCap30 = (tdc - reserves) * 0.3;
 
   return {
     units,
-    nra,
-    gsf,
-    hardCost,
-    devFee,
-    tdc,
-    tdcPerUnit: tdc / units,
-    eligibleBasis,
-    rawAnnualCredits,
-    annualCredits,
-    equity,
-    noi,
-    permLoan,
-    gapBeforeDeferral,
-    deferredFeeCap,
-    gapAfterDeferral,
-    gapPerUnit: gapAfterDeferral / units,
-    bondAt25,
-    bondCap30,
+    nra: Math.round(nra),
+    gsf: Math.round(gsf),
+    hardCost: Math.round(hardCost),
+    devFee: Math.round(devFee),
+    tdc: Math.round(tdc),
+    tdcPerUnit: Math.round(tdc / units),
+    eligibleBasis: Math.round(eligibleBasis),
+    rawAnnualCredits: Math.round(rawAnnualCredits),
+    annualCredits: Math.round(annualCredits),
+    equity: Math.round(equity),
+    noi: Math.round(noi),
+    permLoan: Math.round(permLoan),
+    otherSources: Math.round(otherSources),
+    gapBeforeDeferral: Math.round(gapBeforeDeferral),
+    deferredFeeCap: Math.round(deferredFeeCap),
+    gapAfterDeferral: Math.round(gapAfterDeferral),
+    gapPerUnit: Math.round(gapAfterDeferral / units),
+    bondAt25: Math.round(bondAt25),
+    bondCap30: Math.round(bondCap30),
   };
 }
 
@@ -247,6 +281,7 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
 
   // Module 2: Excel (.xlsx) Import/Export + Saved Versions & v1 vs v2 Diff
   const [savedVersions, setSavedVersions] = useState<any[]>([]);
+  const [showAllVersions, setShowAllVersions] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [verLabel, setVerLabel] = useState('');
   const [verNotes, setVerNotes] = useState('');
@@ -350,7 +385,7 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
         onStatus(`Photorealistic "${renderCamera}" rendering generated from schematic via ${res.provider?.toUpperCase()}!`);
       } else {
         setLastPromptResult({ prompt: res.prompt, hint: res.providerHint });
-        onStatus('Architectural rendering prompt engineered — add GEMINI_API_KEY or OPENAI_API_KEY in backend/.env for 1-click live image output.');
+        onStatus('Architectural rendering prompt engineered — enable Cycle Vision image rendering in Workspace AI Settings for 1-click pixel output.');
       }
     } catch (err: any) {
       onStatus(err?.message || 'Could not reach rendering endpoint');
@@ -749,17 +784,28 @@ export const FeasibilityDeepAnalytics: React.FC<Props> = ({ uwInputs, parcelResu
               </div>
             </div>
             {savedVersions.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setShowDiffModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-[11px] cursor-pointer"
-              >
-                Open Side-by-Side Diff →
-              </button>
+              <div className="flex items-center gap-2">
+                {savedVersions.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllVersions((prev) => !prev)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-semibold text-[11px] cursor-pointer"
+                  >
+                    {showAllVersions ? 'Show Recent 4' : `Show All (${savedVersions.length})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowDiffModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+                >
+                  Open Side-by-Side Diff →
+                </button>
+              </div>
             )}
           </div>
           <div className="grid md:grid-cols-2 gap-3">
-            {savedVersions.slice(0, 4).map((v) => {
+            {(showAllVersions ? savedVersions : savedVersions.slice(0, 4)).map((v) => {
               const r = v.results_json || {};
               const inp = v.inputs_json || {};
               const gapVal = Number(r.gapAfterDeferral ?? r.gapAfter ?? 0);

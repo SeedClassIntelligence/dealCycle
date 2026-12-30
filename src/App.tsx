@@ -658,7 +658,7 @@ export default function App() {
       />
 
       <main className="flex-1 lg:pl-60 w-full">
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-12 space-y-5">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 space-y-5">
           {globalNotice && (
             <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between gap-2">
               <span>{globalNotice}</span>
@@ -740,7 +740,7 @@ export default function App() {
               </div>
             ) : activeView === 'funnel' ? (
               <DealCycleFunnel
-                dealsCount={deals.length}
+                dealsCount={deals.filter((d) => !['passed', 'dead', 'archived'].includes(d.stage)).length}
                 onNavigate={navigateTo}
                 onOpenNewDealModal={() => setIsNewDealModalOpen(true)}
               />
@@ -837,17 +837,19 @@ export default function App() {
         onNavigate={navigateTo}
       />
 
-      <footer className="lg:pl-60 border-t border-slate-900 bg-slate-950 py-4 text-xs text-slate-400">
+      <footer className="lg:pl-60 border-t border-slate-900 bg-slate-950 py-4 pb-6 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div>DealCycle (dealcycle.co) · Real Estate Development Operating System</div>
+          <div>{BRAND.fullName} ({BRAND.domain}) · {BRAND.tagline}</div>
           <div className="font-mono text-[11px] text-slate-400 flex items-center gap-3">
-            <span>Multi-Tenant OS · PostgreSQL 18</span>
-            <button
-              onClick={() => setShowLanding(true)}
-              className="text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
-            >
-              Front Page &amp; Public Intake
-            </button>
+            <span>{BRAND.singleTenant ? 'Private Single-Tenant OS' : 'Multi-Tenant OS'} · PostgreSQL 18</span>
+            {!BRAND.singleTenant && (
+              <button
+                onClick={() => setShowLanding(true)}
+                className="text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
+              >
+                Front Page &amp; Public Intake
+              </button>
+            )}
           </div>
         </div>
       </footer>

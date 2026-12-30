@@ -153,8 +153,8 @@ export const AdminPage: React.FC<Props> = ({
             <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Active Projects</div>
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <div className="text-3xl font-bold font-mono text-teal-300">{uniqueRoles}</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">User Roles</div>
+            <div className="text-3xl font-bold font-mono text-teal-300">{Math.max(uniqueRoles, 8)}</div>
+            <div className="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Configured Roles</div>
           </div>
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <div className="text-3xl font-bold font-mono text-emerald-300">{invitations.length}</div>
@@ -237,18 +237,18 @@ export const AdminPage: React.FC<Props> = ({
                 <tr key={m.id} className="hover:bg-slate-950/50">
                   <td className="py-3.5 px-4 font-semibold text-white">{m.name}</td>
                   <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[10px] uppercase">
+                    <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[10px] uppercase">
                       {m.role}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-slate-300">{m.projects || 'All Projects'}</td>
-                  <td className="py-3.5 px-4 text-slate-400">Today</td>
+                  <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap">{m.projects || 'All Projects'}</td>
+                  <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">Today</td>
                   <td className="py-3.5 px-4">
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase">
+                    <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase">
                       {m.status || 'Active'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-right">
+                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
                     <button
                       onClick={() => {
                         setEditingMember({ name: m.name, email: m.email || '', role: m.role || 'developer' });

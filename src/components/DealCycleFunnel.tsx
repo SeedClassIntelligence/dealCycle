@@ -22,6 +22,7 @@ import {
 import { ActiveView } from './Navigation';
 import { devosApi, getStoredToken } from '../utils/devosApi';
 import { InfoTooltip } from './InfoTooltip';
+import { BRAND } from '../config/brandConfig';
 
 interface Props {
   dealsCount: number;
@@ -121,7 +122,7 @@ export const DealCycleFunnel: React.FC<Props> = ({ dealsCount, onNavigate, onOpe
         'Execute architect, civil, structural, landscape, and GC contracts to automatically unlock SOW tasks, while clearing city plan-check correction cycles.',
       statusText:
         metrics.contractsMissing > 0 || metrics.tasksBlocked > 0
-          ? `${metrics.contractsMissing} missing contract · ${metrics.tasksBlocked} blocked task`
+          ? `${metrics.contractsMissing} missing contract${metrics.contractsMissing === 1 ? '' : 's'} · ${metrics.tasksBlocked} blocked task${metrics.tasksBlocked === 1 ? '' : 's'}`
           : `${metrics.tasksTotal} SOW tasks · ${metrics.permitsOpen} active permits`,
       statusTone: metrics.contractsMissing > 0 || metrics.tasksBlocked > 0 ? 'rose' : 'emerald',
       primaryAction: { label: 'Open Project Overview', view: 'exec_project' },
@@ -219,7 +220,7 @@ export const DealCycleFunnel: React.FC<Props> = ({ dealsCount, onNavigate, onOpe
         'Enforce hard pre-funding gates: verify executed consultant/GC contracts, conditional/unconditional lien waivers, municipal permit clearance, and 30-party closing obligations.',
       statusText:
         metrics.contractsMissing > 0
-          ? `${metrics.contractsMissing} missing contract · compliance hold`
+          ? `${metrics.contractsMissing} missing contract${metrics.contractsMissing === 1 ? '' : 's'} · compliance hold`
           : 'All contract & waiver gates verifiable',
       statusTone: metrics.contractsMissing > 0 ? 'rose' : 'emerald',
       primaryAction: { label: 'Inspect Compliance Gates', view: 'exec_contracts' },
@@ -285,7 +286,7 @@ export const DealCycleFunnel: React.FC<Props> = ({ dealsCount, onNavigate, onOpe
               />
             </div>
             <h2 className="text-2xl font-bold text-white tracking-tight">
-              The DealCycle Funnel — {perspective === 'developer' ? 'For Developers' : 'For Construction Lenders & Syndicators'}
+              The {BRAND.funnelLabel} — {perspective === 'developer' ? 'For Developers' : 'For Construction Lenders & Syndicators'}
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
               {perspective === 'developer'

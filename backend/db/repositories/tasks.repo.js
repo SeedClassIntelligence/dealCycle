@@ -14,7 +14,10 @@ function mapRow(r, deps = []) {
     title: r.title,
     discipline: r.discipline,
     partnerId: r.partner_id,
+    partner: r.partner_name || null,
+    partnerRole: r.partner_role || null,
     contractId: r.contract_id,
+    contractStatus: r.contract_status || (r.contract_id ? 'pending' : 'missing'),
     status: r.status,
     dueDate: r.due_date instanceof Date ? r.due_date.toISOString().slice(0, 10) : r.due_date,
     note: r.note || '',
@@ -26,12 +29,19 @@ function mapRow(r, deps = []) {
 }
 
 async function getAll(filters = {}) {
-  let sql = 'SELECT tasks.* FROM tasks JOIN projects ON projects.id = tasks.project_id WHERE projects.organization_id = $1';
+  let sql = `
+    SELECT tasks.*, partners.name AS partner_name, partners.role AS partner_role, contracts.status AS contract_status
+    FROM tasks
+    JOIN projects ON projects.id = tasks.project_id
+    LEFT JOIN partners ON partners.id = tasks.partner_id
+    LEFT JOIN contracts ON contracts.id = tasks.contract_id
+    WHERE projects.organization_id = $1
+  `;
   const params = [filters.organizationId];
   let idx = 2;
 
   if (filters.projectId) {
-    sql += ` AND project_id = $${idx++}`;
+    sql += ` AND tasks.project_id = $${idx++}`;
     params.push(filters.projectId);
   }
   if (filters.status) {

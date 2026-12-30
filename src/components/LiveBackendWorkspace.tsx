@@ -1144,9 +1144,9 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                   <button
                     onClick={handleExportProformaCsv}
                     className="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-medium cursor-pointer"
-                    title="Download Pro Forma numbers as Excel-ready CSV"
+                    title="Download Pro Forma summary as CSV"
                   >
-                    Export Excel (.csv)
+                    Export CSV
                   </button>
                 )}
                 {uwResults && (() => {
@@ -1384,7 +1384,7 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
           if (vaultFilter === 'CONTRACTS') return ['CONTRACT', 'AGREEMENT', 'MOU', 'NDA', 'PSA', 'GROUND_LEASE'].includes(cat);
           if (vaultFilter === 'PERMITS') return ['PERMIT', 'ZONING', 'ENTITLEMENT', 'CORRECTIONS'].includes(cat);
           if (vaultFilter === 'DILIGENCE') return ['SURVEY', 'ENVIRONMENTAL', 'GEOTECH', 'APPRAISAL', 'MARKET_STUDY', 'TITLE_COMMITMENT', 'CNA'].includes(cat);
-          if (vaultFilter === 'FINANCING') return ['PRO_FORMA', 'LIHTC', 'QAP', 'LOI', 'TERM_SHEET', 'COMMITMENT'].includes(cat);
+          if (vaultFilter === 'FINANCING') return ['FINANCING', 'PRO_FORMA', 'LIHTC', 'QAP', 'LOI', 'TERM_SHEET', 'COMMITMENT'].includes(cat);
           if (vaultFilter === 'DRAWS') return ['PAY_APP', 'LIEN_WAIVER', 'CHANGE_ORDER', 'DRAW', 'DATE_DOWN'].includes(cat);
           if (vaultFilter === 'CLOSING') return ['CLOSING', 'LOAN_DOC', 'LURA', 'INSURANCE', 'COI', 'BOND', 'OPERATING_AGREEMENT'].includes(cat);
           if (vaultFilter === 'COMPLIANCE') return ['COFO', 'COST_CERT', '8609', 'DAVIS_BACON', 'AS_BUILT', 'WARRANTY', 'CLOSEOUT'].includes(cat);
@@ -1401,21 +1401,34 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                   Full-lifecycle real estate development vault — plans, contracts, permits, due diligence, LIHTC financing, draws/lien waivers, closing, and closeout
                 </p>
               </div>
-              <label className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploading ? 'Scanning...' : '+ Upload File'}</span>
-                <input
-                  type="file"
-                  multiple
-                  disabled={uploading}
-                  accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.xlsx,.xls,.csv,.docx,.zip"
-                  onChange={(e) => {
-                    handleDropFiles(e.target.files);
-                    e.target.value = '';
-                  }}
-                  className="hidden"
-                />
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {vaultProjects.length > 0 && (
+                  <select
+                    value={vaultProjectId}
+                    onChange={(e) => setVaultProjectId(e.target.value)}
+                    className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 cursor-pointer"
+                  >
+                    {vaultProjects.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                )}
+                <label className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploading ? 'Scanning...' : '+ Upload File'}</span>
+                  <input
+                    type="file"
+                    multiple
+                    disabled={uploading}
+                    accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.xlsx,.xls,.csv,.docx,.zip"
+                    onChange={(e) => {
+                      handleDropFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
 
             {/* Sub-Tab Bar: Document Vault vs. Blueprint Red/Blue Revision Overlay & Sheet Pins */}
@@ -1444,17 +1457,6 @@ export const LiveBackendWorkspace: React.FC<LiveBackendWorkspaceProps> = ({
                   Revision Overlay (Red / Blue Diff) &amp; Sheet Pins
                 </button>
               </div>
-              {vaultSubTab === 'overlay' && vaultProjects.length > 0 && (
-                <select
-                  value={vaultProjectId}
-                  onChange={(e) => setVaultProjectId(e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs"
-                >
-                  {vaultProjects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              )}
             </div>
 
             {vaultSubTab === 'overlay' ? (

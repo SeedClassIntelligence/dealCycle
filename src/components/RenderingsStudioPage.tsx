@@ -163,7 +163,7 @@ export const RenderingsStudioPage: React.FC = () => {
       if (result.generated) {
         setStatusMsg(`Generated "${cameraAngle}" photorealistic rendering and added it to your board gallery.`);
       } else {
-        setStatusMsg(`Engineered "${cameraAngle}" architectural prompt ready (copy below or add GEMINI_API_KEY / OPENAI_API_KEY for live pixels).`);
+        setStatusMsg(`Engineered "${cameraAngle}" architectural prompt ready (copy below or enable Cycle Vision in Workspace AI Settings for 1-click rendering).`);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to generate rendering');
@@ -187,7 +187,7 @@ export const RenderingsStudioPage: React.FC = () => {
       if (generatedCount > 0) {
         setStatusMsg(`Generated ${generatedCount}-angle architectural presentation pack!`);
       } else {
-        setStatusMsg('Engineered Site Aerial prompt ready — add GEMINI_API_KEY or OPENAI_API_KEY in backend/.env to auto-render all 4 angles at once.');
+        setStatusMsg('Engineered Site Aerial prompt ready — enable Cycle Vision in Workspace AI Settings to auto-render all 4 angles at once.');
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to generate 4-angle pack');
@@ -526,13 +526,13 @@ export const RenderingsStudioPage: React.FC = () => {
             </p>
             <ul className="space-y-1 text-slate-400 list-disc pl-4">
               <li>
-                <strong className="text-emerald-300">Google Gemini Image / Imagen (Recommended #1 — <span className="font-mono">GEMINI_API_KEY</span>):</strong> Best at holding exact 2D site-plan footprints, building massing, breezeway stairs, and parking geometry across multiple camera angles.
+                <strong className="text-emerald-300">Google Gemini Image / Imagen (Recommended #1 — Managed Vision):</strong> Best at holding exact 2D site-plan footprints, building massing, breezeway stairs, and parking geometry across multiple camera angles.
               </li>
               <li>
-                <strong className="text-white">OpenAI <span className="font-mono">gpt-image-1</span> (Recommended #2 — <span className="font-mono">OPENAI_API_KEY</span>):</strong> Best for photorealistic dusk/daytime lighting, street-level landscaping, signage, and investor/city-council presentation boards.
+                <strong className="text-white">OpenAI Image Studio (Recommended #2 — Presentation Boards):</strong> Best for photorealistic dusk/daytime lighting, street-level landscaping, signage, and investor/city-council presentation boards.
               </li>
               <li>
-                <strong className="text-amber-300">No key set yet?</strong> Click Generate to get an engineered, geometry-locked architectural prompt you can paste straight into Gemini, ChatGPT, or Midjourney v6.1.
+                <strong className="text-amber-300">Prompt-First Mode:</strong> Click Generate anytime to produce an engineered, geometry-locked architectural prompt ready for Gemini, ChatGPT, or Midjourney v6.1.
               </li>
             </ul>
           </div>

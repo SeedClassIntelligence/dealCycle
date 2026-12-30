@@ -82,22 +82,41 @@ export const LenderSyndicatorDesk: React.FC<Props> = ({ onStatus, onError }) => 
   const committedSources = sources
     .filter((s) => String(s.status || '').toLowerCase().includes('commit'))
     .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-  const totalBudget = Number(acr?.summary?.total_original_budget || capital?.totalCost || activeProject?.budget || 0);
-  const totalCommitted = Number(acr?.summary?.total_committed || 0);
-  const totalPaid = Number(acr?.summary?.total_paid || 0);
-  const anticipatedFinalCost = Number(acr?.summary?.total_anticipated_cost || totalBudget);
+  const totalBudget = Number(
+    acr?.summary?.originalBudget ??
+      acr?.summary?.total_original_budget ??
+      (lines.length > 0 ? lines.reduce((s, l) => s + Number(l.original_budget || 0), 0) : 0) ??
+      capital?.totalCost ??
+      activeProject?.budget ??
+      0
+  );
+  const totalCommitted = Number(
+    acr?.summary?.totalCommitted ??
+      acr?.summary?.total_committed ??
+      lines.reduce((s, l) => s + Number(l.committed_amount || 0), 0)
+  );
+  const totalPaid = Number(
+    acr?.summary?.paidToDate ??
+      acr?.summary?.total_paid ??
+      lines.reduce((s, l) => s + Number(l.paid_to_date || 0), 0)
+  );
+  const anticipatedFinalCost = Number(
+    acr?.summary?.forecastAtCompletion ??
+      acr?.summary?.total_anticipated_cost ??
+      (lines.length > 0 ? lines.reduce((s, l) => s + Number(l.forecast_at_completion || l.original_budget || 0), 0) : totalBudget)
+  );
   const remainingCostToComplete = Math.max(0, anticipatedFinalCost - totalPaid);
   const remainingSources = Math.max(0, totalSources - totalPaid);
   const isInBalance = remainingSources >= remainingCostToComplete;
   const balanceDelta = remainingSources - remainingCostToComplete;
 
-  const billedPct = totalBudget > 0 ? Math.round((totalPaid / totalBudget) * 100) : 0;
+  const billedPct = anticipatedFinalCost > 0 ? Math.round((totalPaid / anticipatedFinalCost) * 100) : 0;
   const inspectorVariance = billedPct - inspectorPct;
   const missingContractsCount = contracts.filter((c) => c.status === 'missing').length;
   const openCorrectionsCount = permits.flatMap((p) => (p.corrections || []).filter((c: any) => c.status !== 'complete')).length;
 
-  // Sample draw amount for waterfall calculation (uses latest active draw or $2.5M illustrative request)
-  const latestDraw = draws[0] || null;
+  // Active submitted draw request (or clear illustrative preview if 0 draws queued)
+  const latestDraw = draws.find((d) => d.status === 'SUBMITTED') || draws[0] || null;
   const activeDrawAmount = Number(latestDraw?.total_requested || 2500000);
 
   // Compute Funding Source Waterfall Split (Equity-First vs Pari Passu)
@@ -273,7 +292,9 @@ export const LenderSyndicatorDesk: React.FC<Props> = ({ onStatus, onError }) => 
                 <span>Funding Source Draw Waterfall</span>
               </div>
               <p className="text-slate-400 mt-0.5">
-                Allocates Draw Request ({fmtUsd(activeDrawAmount)}) across funding sources per loan agreement
+                {latestDraw
+                  ? `Allocates Draw #${latestDraw.draw_number} (${fmtUsd(activeDrawAmount)} · ${latestDraw.status}) across funding sources per loan agreement`
+                  : `Illustrative Next Draw Preview (${fmtUsd(activeDrawAmount)}) across funding sources per loan agreement`}
               </p>
             </div>
             <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px]">

@@ -20,6 +20,7 @@ import {
   MoveRight
 } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
+import { BRAND } from '../config/brandConfig';
 
 interface DealListPipelineProps {
   deals: Deal[];
@@ -33,7 +34,7 @@ const STAGES: { id: DealStage; label: string; short: string; description: string
   { id: 'intake', label: 'Intake', short: 'Intake', description: 'Structured intake record with APN & sponsor' },
   { id: 'initial_screen', label: 'Initial Screen', short: 'Screen', description: 'Density, 125-unit floor & initial location fit' },
   { id: 'site_qualification', label: 'Site Qualification', short: 'Qual', description: 'Physical, zoning & abnormal cost screening' },
-  { id: 'preliminary_underwriting', label: 'Prelim Underwriting', short: 'Prelim U/W', description: 'Draft S&U, tax credit sizing & KGDG fee model' },
+  { id: 'preliminary_underwriting', label: 'Prelim Underwriting', short: 'Prelim U/W', description: 'Draft S&U, tax credit sizing & developer fee model' },
   { id: 'due_diligence', label: 'Due Diligence', short: 'Diligence', description: 'Phase I, Geotech, Survey & ZVL verification' },
   { id: 'site_control', label: 'Site Control', short: 'Control', description: 'Executed Ground Lease / Purchase Option' },
   { id: 'full_underwriting', label: 'Full Underwriting', short: 'Full U/W', description: 'Detailed GMP cost, debt sizing & syndicator terms' },
@@ -419,10 +420,10 @@ export const DealListPipeline: React.FC<DealListPipelineProps> = ({
 
                       <div>
                         <div className="flex items-center gap-0.5 text-[9px] sm:text-[10px] text-slate-400">
-                          <span>KGDG Fee</span>
+                          <span>{BRAND.singleTenant ? `${BRAND.name} Fee` : 'Developer Fee'}</span>
                           <InfoTooltip
-                            title="Net KGDG Developer Fee"
-                            content="Total developer fee portion retained by KGDG after partner/church promote splits."
+                            title={BRAND.singleTenant ? `Net ${BRAND.name} Developer Fee` : 'Net Sponsor Developer Fee'}
+                            content="Total developer fee portion retained by the sponsor after partner/co-developer promote splits."
                             badge="Fee Revenue"
                             position="top"
                           />

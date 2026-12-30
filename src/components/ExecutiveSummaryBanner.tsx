@@ -2,6 +2,7 @@ import React from 'react';
 import { Deal } from '../types';
 import { calculateTotalUses, formatCompactCurrency } from '../utils/underwritingCalculators';
 import { InfoTooltip } from './InfoTooltip';
+import { BRAND } from '../config/brandConfig';
 
 interface ExecutiveSummaryBannerProps {
   deals: Deal[];
@@ -117,13 +118,13 @@ export const ExecutiveSummaryBanner: React.FC<ExecutiveSummaryBannerProps> = ({
           </div>
         </div>
 
-        {/* Metric 3: Projected KGDG Developer Fees */}
+        {/* Metric 3: Projected Sponsor Developer Fees */}
         <div className="bg-slate-950/60 p-3 sm:p-0 rounded-lg sm:bg-transparent border border-slate-850 sm:border-0 sm:border-l sm:border-slate-800 sm:pl-3 lg:pl-4">
           <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-1">
-            <span>Net KGDG Fees</span>
+            <span>{BRAND.singleTenant ? `Net ${BRAND.name} Fees` : 'Net Developer Fees'}</span>
             <InfoTooltip 
               title="Net Developer Fee Economics"
-              content="The net developer fee retained by KGDG after partner/church promote splits. Realized in cash milestones (Closing, 50% Construction, Placed-In-Service) plus deferred fee notes." 
+              content="The net developer fee retained by the sponsor after partner/co-developer promote splits. Realized in cash milestones (Closing, 50% Construction, Placed-In-Service) plus deferred fee notes." 
             />
           </div>
           <div className="flex items-baseline gap-2">
@@ -142,7 +143,7 @@ export const ExecutiveSummaryBanner: React.FC<ExecutiveSummaryBannerProps> = ({
             <span>Predev Outlay</span>
             <InfoTooltip 
               title="Predevelopment Working Capital"
-              content="Cash required from KGDG prior to financial loan closing to fund third-party diligence (Phase I ESA, Geotech, Boundary Surveys), architectural schematics, legal retainers, and earnest money deposits. Fully reimbursed at closing out of construction loan proceeds." 
+              content="Cash required from the sponsor prior to financial loan closing to fund third-party diligence (Phase I ESA, Geotech, Boundary Surveys), architectural schematics, legal retainers, and earnest money deposits. Fully reimbursed at closing out of construction loan proceeds." 
             />
           </div>
           <div className="flex items-baseline gap-2">

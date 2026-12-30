@@ -409,7 +409,10 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
   // ══════════════════════════════════════════════════════════════
   if (page === 'portfolio') {
     const totalUnits = projects.reduce((s, p) => s + Number(p.units || 0), 0);
-    const affordableUnits = projects.reduce((s, p) => s + Math.round(Number(p.units || 0) * 0.6), 0);
+    const affordableUnits = projects.reduce(
+      (s, p) => s + Number(p.affordable_units ?? p.affordableUnits ?? p.units ?? 0),
+      0
+    );
 
     return (
       <div className="space-y-6">
@@ -492,7 +495,7 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                     <div>
                       <div className="font-bold text-white text-base leading-snug">{p.name}</div>
                       <div className="text-[11px] text-slate-400 mt-1">
-                        {p.location || 'Affordable'} · {p.units || 0} Units
+                        {p.city || p.location || p.program || 'Multi-State'} · {p.units || 0} Units
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -687,7 +690,9 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                   <div key={c.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex items-center gap-3">
                     <FileCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                     <div>
-                      <div className="font-semibold text-white">{c.partner} — {c.type} ({c.status})</div>
+                      <div className="font-semibold text-white">
+                        {c.partner && c.partner !== c.type ? `${c.partner} — ${c.type}` : c.type} ({c.status})
+                      </div>
                       <div className="text-[11px] text-slate-400">${Number(c.value || 0).toLocaleString()} · Linked to active project SOW</div>
                     </div>
                   </div>
@@ -712,7 +717,7 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
               </div>
               {[
                 [totalUnits, 'Total Units', 'text-white'],
-                [Math.round(totalUnits * 0.6), 'Affordable Units (60% AMI)', 'text-teal-300'],
+                [Number(activeProject?.affordable_units ?? activeProject?.affordableUnits ?? totalUnits), 'Affordable Units', 'text-teal-300'],
                 [`$${(tdc / 1e6).toFixed(1)}M`, 'Total Development Cost', 'text-emerald-400'],
                 [`${pct}%`, 'Overall Progress', 'text-emerald-300'],
               ].map(([val, lbl, cls]) => (
@@ -728,10 +733,10 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                 SOW Snapshot
               </div>
               {[
-                ['Complete', `${completeCount} tasks`, 'text-emerald-400'],
-                ['In Progress', `${inProgCount} tasks`, 'text-sky-300'],
-                ['Blocked', `${blockedCount} tasks`, 'text-rose-400'],
-                ['Not Started', `${notStartedCount} tasks`, 'text-slate-400'],
+                ['Complete', `${completeCount} task${completeCount === 1 ? '' : 's'}`, 'text-emerald-400'],
+                ['In Progress', `${inProgCount} task${inProgCount === 1 ? '' : 's'}`, 'text-sky-300'],
+                ['Blocked', `${blockedCount} task${blockedCount === 1 ? '' : 's'}`, 'text-rose-400'],
+                ['Not Started', `${notStartedCount} task${notStartedCount === 1 ? '' : 's'}`, 'text-slate-400'],
               ].map(([lbl, val, cls]) => (
                 <div key={lbl} className="flex items-center justify-between py-2 border-b border-slate-800/80 last:border-0">
                   <span className="text-slate-400">{lbl}</span>
@@ -1066,7 +1071,7 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
   // ══════════════════════════════════════════════════════════════
   if (page === 'permits') {
     const approved = permits.filter((p) => p.status === 'approved').length;
-    const review = permits.filter((p) => p.status === 'under-review').length;
+    const review = permits.filter((p) => ['under-review', 'in-review'].includes(String(p.status || '').toLowerCase())).length;
     const corr = permits.filter((p) => p.status === 'corrections').length;
     const draft = permits.filter((p) => p.status === 'draft').length;
     const activePermit = permits.find((p) => p.id === selectedPermitId) || permits[0];
@@ -1160,20 +1165,20 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                      <span className={`inline-block whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
                         p.status === 'approved'
                           ? 'bg-emerald-500/20 text-emerald-300'
                           : isCorr
                           ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                          : p.status === 'under-review'
+                          : ['under-review', 'in-review'].includes(String(p.status || '').toLowerCase())
                           ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
                           : 'bg-slate-800 text-slate-300'
                       }`}>
-                        {p.status === 'approved' ? '✓ Approved' : isCorr ? 'Corrections Open' : p.status}
+                        {p.status === 'approved' ? '✓ Approved' : isCorr ? 'Corrections Open' : ['under-review', 'in-review'].includes(String(p.status || '').toLowerCase()) ? 'Under Review' : p.status}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-400">
-                      {p.lastUpdate || 'Active'} {isCorr ? '⚠' : ''}
+                    <td className="py-3.5 px-4 font-mono text-slate-400 whitespace-nowrap">
+                      {p.lastUpdate || String(p.updatedAt || p.submittedDate || p.approvedDate || '').slice(0, 10) || '—'} {isCorr ? '⚠' : ''}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {isCorr ? (
@@ -1455,7 +1460,11 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {contracts.map((c) => {
-                const linked = tasks.filter((t) => t.contractId === c.id || t.partner === c.partner);
+                const linked = tasks.filter(
+                  (t) =>
+                    (Boolean(t.contractId) && t.contractId === c.id) ||
+                    (Boolean(c.partnerId) && Boolean(t.partnerId) && t.partnerId === c.partnerId)
+                );
                 const blockedLinked = linked.filter((t) => t.status === 'blocked').length;
                 return (
                   <tr
@@ -1463,14 +1472,19 @@ export const ExecutionPage: React.FC<Props> = ({ page, user, onNavigate, onStatu
                     onClick={() => setSelectedContractId(c.id === selectedContractId ? null : c.id)}
                     className="hover:bg-slate-950/60 cursor-pointer transition-colors"
                   >
-                    <td className="py-3.5 px-4 font-semibold text-white">{c.partner || c.title}</td>
                     <td className="py-3.5 px-4">
-                      <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px] uppercase font-mono">
+                      <div className="font-semibold text-white">{c.partner || c.type || 'Partner'}</div>
+                      {c.partner && c.type && c.partner !== c.type && (
+                        <div className="text-[11px] text-slate-400 mt-0.5">{c.type}</div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px] uppercase font-mono">
                         {c.role || 'Partner'}
                       </span>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                      <span className={`inline-block whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
                         c.status === 'executed'
                           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                           : c.status === 'missing'
